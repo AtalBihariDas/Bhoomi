@@ -16,10 +16,10 @@ const toolTabs = [
 
 const areaUnits: { value: AreaUnit; label: string }[] = [
   { value: 'sq_ft', label: 'Square Feet (sq.ft)' },
-  { value: 'sq_yard', label: 'Square Yards (Gaj)' },
-  { value: 'guntha', label: 'Guntha' },
-  { value: 'acre', label: 'Acre' },
-  { value: 'marla', label: 'Marla (272.25 sq.ft)' },
+  { value: 'sq_yard', label: 'Square Yards (Gaj — 9 sq.ft)' },
+  { value: 'guntha', label: 'Guntha (MH/KA — 1,089 sq.ft)' },
+  { value: 'acre', label: 'Acre (43,560 sq.ft)' },
+  { value: 'marla', label: 'Marla (PB/HR — 272.25 sq.ft)' },
 ];
 
 export function PropertyTools() {
@@ -246,6 +246,10 @@ export function PropertyTools() {
                 </div>
               ))}
             </dl>
+            <p className="border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
+              Regional units (such as Guntha and Marla) vary by state across India. Calculations above use standard
+              Maharashtra/Karnataka Guntha (1,089 sq.ft) and Punjab/Haryana Marla (272.25 sq.ft) factors.
+            </p>
           </Card>
         </div>
       )}

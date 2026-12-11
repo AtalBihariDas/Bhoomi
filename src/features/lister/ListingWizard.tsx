@@ -96,11 +96,13 @@ export function ListingWizard() {
   const [uploading, setUploading] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
 
-  const DRAFT_KEY = 'bhoomi:listing-draft:v1';
+  const draftKey = user ? `bhoomi:listing-draft:v1:${user.id}` : null;
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(DRAFT_KEY);
+      window.localStorage.removeItem('bhoomi:listing-draft:v1');
+      if (!draftKey) return;
+      const raw = window.localStorage.getItem(draftKey);
       if (raw) {
         const d = JSON.parse(raw);
         if (d.currentStep) setCurrentStep(d.currentStep);
@@ -142,13 +144,13 @@ export function ListingWizard() {
     } finally {
       setDraftHydrated(true);
     }
-  }, []);
+  }, [draftKey]);
 
   useEffect(() => {
-    if (!draftHydrated || submissionSuccess) return;
+    if (!draftHydrated || submissionSuccess || !draftKey) return;
     try {
       window.localStorage.setItem(
-        DRAFT_KEY,
+        draftKey,
         JSON.stringify({
           currentStep,
           transactionType,
@@ -190,6 +192,7 @@ export function ListingWizard() {
     }
   }, [
     draftHydrated,
+    draftKey,
     submissionSuccess,
     currentStep,
     transactionType,
@@ -335,7 +338,7 @@ export function ListingWizard() {
       }
 
       try {
-        window.localStorage.removeItem(DRAFT_KEY);
+        if (draftKey) window.localStorage.removeItem(draftKey);
       } catch {
         // Ignore storage errors.
       }

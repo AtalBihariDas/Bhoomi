@@ -19,15 +19,16 @@ export default function SavedPropertiesPage() {
   const { user, favoriteIds } = useAuth();
   const [properties, setProperties] = useState<Property[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState<string>('');
   const [error, setError] = useState('');
+
+  const requestKey = user ? `${user.id}:${favoriteIds.join(',')}` : '';
+  const loading = Boolean(user) && loadedKey !== requestKey;
 
   useEffect(() => {
     if (!user) return;
 
     const controller = new AbortController();
-    setLoading(true);
-    setError('');
 
     async function loadSaved() {
       try {
@@ -43,23 +44,24 @@ export default function SavedPropertiesPage() {
         ]);
 
         if (!controller.signal.aborted) {
+          setError('');
           setProperties(propRes.filter((item): item is Property => item !== null));
           if (searchRes?.success && Array.isArray(searchRes.data)) {
             setSavedSearches(searchRes.data);
           }
+          setLoadedKey(requestKey);
         }
       } catch {
         if (!controller.signal.aborted) {
           setError('Could not load saved properties right now.');
+          setLoadedKey(requestKey);
         }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     loadSaved();
     return () => controller.abort();
-  }, [user, favoriteIds]);
+  }, [user, favoriteIds, requestKey]);
 
   if (!user) {
     return (

@@ -201,7 +201,22 @@ export function Header({ forcedMode }: { forcedMode?: AppMode }) {
                       Administration
                     </Link>
                   )}
-                  <form action="/auth/logout" method="post">
+                  <form
+                    action="/auth/logout"
+                    method="post"
+                    onSubmit={() => {
+                      try {
+                        for (let i = window.localStorage.length - 1; i >= 0; i--) {
+                          const key = window.localStorage.key(i);
+                          if (key && key.startsWith('bhoomi:listing-draft:')) {
+                            window.localStorage.removeItem(key);
+                          }
+                        }
+                      } catch {
+                        // Ignore storage access errors.
+                      }
+                    }}
+                  >
                     <button type="submit" className="ui-menu-item">
                       <LogOut size={17} aria-hidden="true" /> Sign out
                     </button>
