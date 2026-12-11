@@ -5,7 +5,7 @@
 // Search Filter Drawer & Sidebar Component
 // ==============================================================================
 
-import React from 'react';
+import { Button, Segmented } from '@/components/ui/primitives';
 import { SearchFilterState, TransactionType, PropertyCategory, FurnishingStatus, SellerType } from '@/types';
 import { TOP_INDIAN_CITIES } from '@/lib/data/indianCities';
 import { Filter, RotateCcw, Check, ShieldCheck } from 'lucide-react';
@@ -69,50 +69,31 @@ export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-6 shadow-sm">
+    <div className="ui-card space-y-6 p-4">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-stone-100">
         <div className="flex items-center gap-2 font-bold text-sm text-stone-800">
           <Filter className="w-4 h-4 text-brand-700" />
           <span>Filters</span>
         </div>
-        <button
-          onClick={onReset}
-          className="text-xs text-stone-500 hover:text-brand-800 flex items-center gap-1 font-semibold transition"
-        >
-          <RotateCcw className="w-3 h-3" />
-          Reset
-        </button>
+        <Button variant="quiet" onClick={onReset} className="!px-2">
+          <RotateCcw size={14} aria-hidden="true" /> Reset
+        </Button>
       </div>
 
-      {/* 1. Transaction Type */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-          Purpose
-        </label>
-        <div className="grid grid-cols-4 gap-1 p-1 bg-stone-100 rounded-xl">
-          {transactionTypes.map((t) => (
-            <button
-              key={t.value}
-              onClick={() => onChange({ ...filters, transaction_type: t.value, page: 1 })}
-              className={`py-1.5 text-xs font-bold rounded-lg transition capitalize ${
-                (filters.transaction_type || 'all') === t.value
-                  ? 'bg-brand-800 text-white shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Segmented
+        label="Listing purpose"
+        options={transactionTypes}
+        value={filters.transaction_type ?? 'all'}
+        onChange={(value) => onChange({ ...filters, transaction_type: value, page: 1 })}
+      />
 
       {/* 2. City Selector */}
       <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
+        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2" htmlFor="filtersidebar-city">
           City
         </label>
-        <select
+        <select id="filtersidebar-city"
           value={filters.city || 'all'}
           onChange={(e) => onChange({ ...filters, city: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
           className="w-full text-xs font-medium bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-700"
@@ -165,7 +146,7 @@ export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps
                 onClick={() => toggleBhk(bhk)}
                 className={`py-2 rounded-xl text-xs font-bold border transition ${
                   isSelected
-                    ? 'bg-brand-800 text-white border-brand-800 shadow-sm'
+                    ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800 shadow-sm'
                     : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
                 }`}
               >
@@ -197,7 +178,7 @@ export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps
                 onClick={() => onChange({ ...filters, max_price: preset.val, page: 1 })}
                 className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition ${
                   isSelected
-                    ? 'bg-brand-800 text-white border-brand-800'
+                    ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800'
                     : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
                 }`}
               >
@@ -235,7 +216,7 @@ export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps
             return (
               <label
                 key={f.value}
-                className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer"
+                className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium text-stone-700"
               >
                 <input
                   type="checkbox"
@@ -261,7 +242,7 @@ export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps
             return (
               <label
                 key={s.value}
-                className="flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer"
+                className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium text-stone-700"
               >
                 <input
                   type="checkbox"

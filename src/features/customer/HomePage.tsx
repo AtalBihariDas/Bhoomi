@@ -1,302 +1,127 @@
 'use client';
 
-// ==============================================================================
-// BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
-// Homepage Component
-// ==============================================================================
-
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { PropertyCard } from '@/components/property/PropertyCard';
+import { ArrowRight, MapPin, Search } from 'lucide-react';
+import { PropertyGrid } from '@/components/property/PropertyGrid';
+import { Card, Button, EmptyState, Input, ListingSkeleton, Segmented, Select } from '@/components/ui/primitives';
 import { TOP_INDIAN_CITIES } from '@/lib/data/indianCities';
-import { Property } from '@/types';
-import {
-  Search,
-  MapPin,
-  Building2,
-  ShieldCheck,
-  ChevronRight,
-  PlusCircle,
-  CheckCircle2,
-  Sparkles,
-} from 'lucide-react';
+import type { Property } from '@/types';
+
+const intents = [
+  { value: 'buy', label: 'Buy' },
+  { value: 'rent', label: 'Rent' },
+  { value: 'lease', label: 'Commercial' },
+  { value: 'plot', label: 'Land' },
+] as const;
 
 export default function HomePage() {
   const router = useRouter();
-
-  // Search Bar State
-  const [activeTab, setActiveTab] = useState<'buy' | 'rent' | 'lease' | 'plot'>('buy');
-  const [searchLocation, setSearchLocation] = useState('');
-  const [propertyCategory, setPropertyCategory] = useState('all');
-  const [maxBudget, setMaxBudget] = useState('');
-
+  const [intent, setIntent] = useState<(typeof intents)[number]['value']>('buy');
+  const [location, setLocation] = useState('');
+  const [category, setCategory] = useState('all');
+  const [budget, setBudget] = useState('');
   const [properties, setProperties] = useState<Property[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
 
   useEffect(() => {
-    async function loadProperties() {
-      try {
-        const res = await fetch('/api/properties?limit=12');
-        const data = await res.json();
-        if (data.success && data.data) {
-          setProperties(data.data);
-        }
-      } catch (err) {
-        console.error('Failed to load homepage properties:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    loadProperties();
+    const controller = new AbortController();
+    fetch('/api/properties?limit=8', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Property search is unavailable');
+        const { data } = await response.json();
+        setProperties(data);
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('unavailable');
+      });
+    return () => controller.abort();
   }, []);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const params = new URLSearchParams();
-
-    if (activeTab === 'plot') {
-      params.set('type', 'buy');
-      params.set('category', 'plot_land');
-    } else {
-      params.set('type', activeTab);
-      if (propertyCategory !== 'all') {
-        params.set('category', propertyCategory);
-      }
-    }
-
-    if (searchLocation.trim()) {
-      params.set('query', searchLocation.trim());
-    }
-
-    if (maxBudget) {
-      params.set('maxPrice', maxBudget);
-    }
-
-    router.push(`/properties?${params.toString()}`);
-  };
-
-  const featuredProperties = properties.filter((p) => p.is_featured);
-  const verifiedProperties = properties.filter((p) => p.is_verified);
+  function search(event: FormEvent) {
+    event.preventDefault();
+    const params = new URLSearchParams({ type: intent === 'plot' ? 'buy' : intent });
+    if (location.trim()) params.set('query', location.trim());
+    if (intent === 'plot') params.set('category', 'plot_land');
+    else if (category !== 'all') params.set('category', category);
+    if (budget) params.set('maxPrice', budget);
+    router.push(`/properties?${params}`);
+  }
 
   return (
-    <div className="space-y-16">
-      {/* 1. HERO SECTION WITH RICH SEARCH BOX */}
-      <section className="bg-brand-50 px-4 pb-16 pt-12 sm:px-6 lg:px-8">
+    <div className="page-shell space-y-12 pt-5 sm:space-y-16 sm:pt-8">
+      <section aria-labelledby="home-heading" className="grid overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--sage)] to-[#faf8f3] lg:grid-cols-[1.05fr_1fr]">
+        <div className="min-w-0 px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12 xl:px-14">
+          <h1 id="home-heading" className="max-w-[13ch] text-[clamp(2rem,4.1vw,4rem)] font-semibold leading-[1.08] tracking-[-.055em]">Find your place in India.</h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed sm:text-base">Search homes, land and commercial spaces by location and budget.</p>
 
-        <div className="max-w-5xl mx-auto relative z-10 text-center space-y-6">
-          <h1 className="text-3xl font-bold text-brand-900 sm:text-5xl">
-            Find a property in India
-          </h1>
-
-          {/* Search Box Card */}
-          <div className="max-w-4xl mx-auto mt-8 bg-white text-stone-900 rounded-3xl p-4 sm:p-6 shadow-2xl border border-stone-200">
-            {/* Tabs: Buy / Rent / Commercial / Plots */}
-            <div className="flex border-b border-stone-100 pb-3 gap-2 overflow-x-auto">
-              {[
-                { id: 'buy', label: 'Buy Residential' },
-                { id: 'rent', label: 'Rent Residences' },
-                { id: 'lease', label: 'Commercial IT / Retail' },
-                { id: 'plot', label: 'Plots & Land' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
-                    activeTab === tab.id
-                      ? 'bg-brand-800 text-white shadow-sm'
-                      : 'text-stone-600 hover:bg-stone-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Form Fields */}
-            <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-12 gap-3 mt-4 items-center">
-              {/* Location Input */}
-              <div className="sm:col-span-5 text-left">
-                <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                  City, Locality or PIN Code
-                </label>
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-brand-700 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchLocation}
-                    onChange={(e) => setSearchLocation(e.target.value)}
-                    placeholder="e.g. Bandra, Whitefield, Gurugram, 560066"
-                    className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-700"
-                  />
-                </div>
+          <Card className="mt-6 p-3.5 sm:p-5">
+            <Segmented label="Listing intent" options={intents} value={intent} onChange={setIntent} className="grid grid-cols-2 min-[380px]:flex [&>button]:px-2" />
+            <form onSubmit={search} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Input label="Location" placeholder="City, locality or PIN code" value={location} onChange={(event) => setLocation(event.target.value)} />
               </div>
-
-              {/* Property Category */}
-              <div className="sm:col-span-3 text-left">
-                <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                  Property Type
-                </label>
-                <select
-                  value={propertyCategory}
-                  onChange={(e) => setPropertyCategory(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold bg-stone-50 text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-700"
-                >
-                  <option value="all">All Categories</option>
-                  <option value="apartment">Apartments / Flats</option>
-                  <option value="villa">Independent Villas</option>
-                  <option value="commercial_office">Commercial Offices</option>
-                  <option value="plot_land">Residential Plots</option>
-                  <option value="penthouse">Penthouse</option>
-                </select>
-              </div>
-
-              {/* Budget */}
-              <div className="sm:col-span-2 text-left">
-                <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-1">
-                  Max Budget
-                </label>
-                <select
-                  value={maxBudget}
-                  onChange={(e) => setMaxBudget(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold bg-stone-50 text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-700"
-                >
-                  <option value="">Any Budget</option>
-                  <option value="5000000">₹50 Lakh</option>
-                  <option value="10000000">₹1 Crore</option>
-                  <option value="20000000">₹2 Crore</option>
-                  <option value="50000000">₹5 Crore</option>
-                  <option value="100000000">₹10 Crore</option>
-                </select>
-              </div>
-
-              {/* Search Button */}
-              <div className="sm:col-span-2 pt-1 sm:pt-4">
-                <button
-                  type="submit"
-                  className="w-full py-2.5 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-1.5"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>Search</span>
-                </button>
-              </div>
+              <Select label="Property type" value={category} onChange={(event) => setCategory(event.target.value)} disabled={intent === 'plot'}>
+                <option value="all">All property types</option>
+                <option value="apartment">Apartment</option>
+                <option value="villa">Villa</option>
+                <option value="commercial_office">Commercial office</option>
+                <option value="plot_land">Residential plot</option>
+                <option value="penthouse">Penthouse</option>
+              </Select>
+              <Select label="Maximum budget" value={budget} onChange={(event) => setBudget(event.target.value)}>
+                <option value="">Any budget</option>
+                <option value="5000000">₹50 lakh</option>
+                <option value="10000000">₹1 crore</option>
+                <option value="20000000">₹2 crore</option>
+                <option value="50000000">₹5 crore</option>
+                <option value="100000000">₹10 crore</option>
+              </Select>
+              <Button type="submit" className="sm:col-span-2"><Search size={18} aria-hidden="true" /> Search properties</Button>
             </form>
-
-            {/* Quick Suggestions */}
-            <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-stone-100 text-xs">
-              <span className="text-stone-400 font-semibold text-[11px]">Popular Searches:</span>
-              {['Bandra West', 'Whitefield Bengaluru', 'DLF Cyber City', 'Gachibowli Hyderabad', 'Wakad Pune'].map(
-                (loc) => (
-                  <button
-                    key={loc}
-                    onClick={() => {
-                      setSearchLocation(loc);
-                      router.push(`/properties?query=${encodeURIComponent(loc)}`);
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-stone-100 hover:bg-brand-50 hover:text-brand-800 text-stone-600 text-[11px] font-semibold transition"
-                  >
-                    {loc}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
+          </Card>
+        </div>
+        <div className="relative order-first min-h-36 sm:min-h-60 lg:order-last lg:min-h-full">
+          <Image src="/images/home-exterior.jpg" alt="Contemporary home with warm lights and a landscaped garden" fill sizes="(max-width: 1023px) 100vw, 680px" preload className="object-cover" />
         </div>
       </section>
 
-      {/* 2. POPULAR INDIAN METROS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between mb-8">
-          <div>
-            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
-              Nationwide Coverage
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
-              Explore Properties by Indian City
-            </h2>
-          </div>
-          <Link
-            href="/properties"
-            className="text-xs font-bold text-brand-800 hover:text-brand-900 flex items-center gap-1 group"
-          >
-            <span>View All Cities</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
-          </Link>
+      <section aria-labelledby="city-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="city-heading" className="section-title">Browse by city</h2>
+          <Link href="/properties" className="ui-button ui-button-quiet !px-1">All listings <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
           {TOP_INDIAN_CITIES.map((city) => (
-            <Link
-              key={city.id}
-              href={`/properties?city=${encodeURIComponent(city.name)}`}
-              className="group relative rounded-2xl overflow-hidden aspect-[4/5] bg-stone-100 shadow-sm hover:shadow-lg transition-all"
-            >
-              <Image
-                src={city.image}
-                alt={city.name}
-                fill
-                sizes="(max-width: 768px) 50vw, 16vw"
-                className="object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3 text-white">
-                <h3 className="font-extrabold text-sm sm:text-base">{city.name}</h3>
-                <p className="text-[10px] text-stone-300 font-medium truncate">{city.state}</p>
-              </div>
+            <Link key={city.id} href={`/properties?city=${encodeURIComponent(city.name)}`} className="ui-card group flex min-h-20 items-center gap-3 px-3 py-3 transition-shadow hover:shadow-[var(--shadow-raised)]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--sage)] text-[var(--action)]">
+                <MapPin aria-hidden="true" size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-[var(--heading)]">{city.name}</span>
+                <span className="block text-xs">{city.state}</span>
+              </span>
+              <ArrowRight aria-hidden="true" size={15} className="hidden shrink-0 text-[var(--action)] transition-transform group-hover:translate-x-0.5 xl:block" />
             </Link>
           ))}
         </div>
       </section>
 
-      {/* 3. FEATURED PROPERTIES / EMPTY STATE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between mb-8">
-          <div>
-            <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">
-              Marketplace Inventory
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
-              Featured Properties in Prime Corridors
-            </h2>
-          </div>
-          <Link
-            href="/properties"
-            className="text-xs font-bold text-brand-800 hover:text-brand-900 flex items-center gap-1 group"
-          >
-            <span>Explore All</span>
-            <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
-          </Link>
-        </div>
-
-        {properties.length === 0 ? (
-          <div className="bg-white rounded-3xl p-10 border border-stone-200 text-center space-y-4 shadow-sm">
-            <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-800 flex items-center justify-center mx-auto">
-              <Building2 className="w-7 h-7 text-brand-800" />
-            </div>
-            <h3 className="text-lg font-bold text-stone-900">No listings yet</h3>
-            <p className="text-xs text-stone-500 max-w-md mx-auto leading-relaxed">
-              Post a property to add the first listing.
-            </p>
-            <div className="pt-2">
-              <Link
-                href="/list-property"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-md transition"
-              >
-                <PlusCircle className="w-4 h-4 text-emerald-400" />
-                <span>Post Your First Property (FREE)</span>
-              </Link>
-            </div>
-          </div>
+      <section aria-labelledby="recent-heading">
+        <h2 id="recent-heading" className="section-title mb-4">Recent listings</h2>
+        {status === 'loading' ? <ListingSkeleton /> : status === 'unavailable' ? (
+          <p role="alert" className="ui-card p-5">Listings are temporarily unavailable.</p>
+        ) : properties.length === 0 ? (
+          <EmptyState title="No listings yet" description="The first published properties will appear here." action={
+            <Link href="/list-property" className="ui-button ui-button-primary">List a property <ArrowRight size={16} aria-hidden="true" /></Link>
+          } />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {properties.slice(0, 6).map((property) => (
-              <PropertyCard key={property.id} property={property} />
-            ))}
-          </div>
+          <PropertyGrid properties={properties} />
         )}
       </section>
-
     </div>
   );
 }

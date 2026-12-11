@@ -5,12 +5,13 @@ import { X } from 'lucide-react';
 
 interface DialogProps {
   title: string;
-  className: string;
+  className?: string;
+  variant?: 'sheet' | 'drawer' | 'dialog';
   onClose: () => void;
   children: ReactNode;
 }
 
-export function Dialog({ title, className, onClose, children }: DialogProps) {
+export function Dialog({ title, className = '', variant = 'sheet', onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -19,23 +20,24 @@ export function Dialog({ title, className, onClose, children }: DialogProps) {
     return () => dialog?.close();
   }, []);
 
+  function close() {
+    ref.current?.close();
+    onClose();
+  }
+
   return (
     <dialog
       ref={ref}
       aria-label={title}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl border border-stone-200 bg-white p-6 text-stone-900 shadow-xl backdrop:bg-stone-900/50 ${className}`}
+      data-presentation={variant}
+      className={`ui-card ui-dialog overflow-y-auto p-5 text-[var(--ink)] shadow-[var(--shadow-raised)] backdrop:bg-slate-700/35 ${className}`}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        close();
       }}
     >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close dialog"
-        className="absolute right-4 top-4 rounded-full p-2 text-stone-500 hover:bg-stone-100"
-      >
-        <X className="h-5 w-5" />
+      <button type="button" onClick={close} aria-label="Close dialog" className="ui-button ui-button-quiet absolute right-2 top-2 !px-3">
+        <X className="h-5 w-5" aria-hidden="true" />
       </button>
       {children}
     </dialog>

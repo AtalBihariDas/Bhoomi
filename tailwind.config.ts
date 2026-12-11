@@ -6,44 +6,25 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          50: "#F0F6F4",
-          100: "#DBECE5",
+          50: "var(--sage)",
+          100: "var(--mint)",
           200: "#B8D9CD",
           300: "#8FC1AE",
           400: "#5CA289",
-          500: "#36826B",
+          500: "var(--accent)",
           600: "#246653",
-          700: "#1C5142",
-          800: "#173F35", // Primary deep green specified in prompt
-          900: "#0F2B24",
+          700: "var(--action)",
+          800: "var(--action)",
+          900: "var(--heading)",
           950: "#081915",
         },
-        surface: {
-          DEFAULT: "#FFFFFF",
-          warm: "#F5F4EF", // Warm off-white background from prompt
-          subtle: "#EFECE6",
-          dark: "#1A2522",
+        stone: {
+          50: "var(--canvas)",
+          100: "#edf2f4",
+          200: "var(--border)",
+          600: "var(--ink)",
+          900: "var(--heading)",
         },
-        charcoal: {
-          50: "#ECEFF1",
-          100: "#CFD8DC",
-          200: "#B0BEC5",
-          300: "#90A4AE",
-          400: "#78909C",
-          500: "#607D8B",
-          600: "#546E7A",
-          700: "#455A64",
-          800: "#37474F",
-          900: "#263238", // Charcoal primary text from prompt
-        },
-        accent: {
-          gold: "#D97706",
-          goldLight: "#FEF3C7",
-          emerald: "#0D5C46",
-          amber: "#F59E0B",
-          red: "#DC2626",
-          blue: "#2563EB",
-        }
       },
       fontFamily: {
         sans: [
@@ -54,7 +35,6 @@ const config: Config = {
           "Roboto",
           "sans-serif",
         ],
-        serif: ["Merriweather", "Georgia", "serif"],
       },
       boxShadow: {
         card: "0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03)",

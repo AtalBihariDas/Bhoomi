@@ -118,11 +118,11 @@ export function GoogleLocationPicker({
 
         {/* API Key Missing Notification */}
         {loadError === 'API_KEY_MISSING' && (
-          <div className="absolute inset-0 z-20 bg-stone-900/80 backdrop-blur-sm text-white flex items-center justify-center p-6 text-center">
+          <div className="absolute inset-0 z-20 bg-[var(--sage)] text-[var(--heading)] flex items-center justify-center p-6 text-center">
             <div className="max-w-sm space-y-2">
               <Key className="w-8 h-8 text-amber-400 mx-auto" />
               <div className="font-bold text-sm">Google Maps API Key Not Set</div>
-              <p className="text-xs text-stone-300">
+              <p className="text-xs text-slate-700">
                 You can specify latitude &amp; longitude manually below, or add your Google Maps API Key to <code>.env.local</code>.
               </p>
             </div>

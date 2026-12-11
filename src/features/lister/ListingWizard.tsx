@@ -245,11 +245,11 @@ export function ListingWizard() {
 
   if (submissionSuccess) {
     return (
-      <div className="max-w-2xl mx-auto my-12 p-8 bg-white rounded-3xl border border-stone-200 shadow-xl text-center space-y-5">
+      <div className="max-w-2xl mx-auto my-12 p-8 bg-white rounded-2xl border border-stone-200 shadow-[var(--shadow)] text-center space-y-5">
         <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-10 h-10" />
         </div>
-        <h2 className="text-2xl font-black text-stone-900">Listing Queued for Review!</h2>
+        <h2 className="text-2xl font-semibold text-stone-900">Listing Queued for Review!</h2>
         <p className="text-stone-600 text-sm leading-relaxed max-w-lg mx-auto">
           Your property has been registered and placed in the moderation review queue.
           Our compliance team verifies RERA details and coordinate accuracy. You can monitor its approval status
@@ -258,7 +258,7 @@ export function ListingWizard() {
         <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
           <Link
             href="/dashboard"
-            className="px-6 py-2.5 bg-brand-800 text-white rounded-xl text-xs font-bold hover:bg-brand-700 transition"
+            className="px-6 py-2.5 bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold hover:bg-[var(--sage)] transition"
           >
             Go to My Dashboard
           </Link>
@@ -277,19 +277,16 @@ export function ListingWizard() {
     <div className="max-w-4xl mx-auto my-8 px-4 sm:px-6">
       {/* Wizard Header */}
       <div className="mb-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
-              Pan-India Real Estate Exchange
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-stone-900 tracking-tight">
               List Your Property
             </h1>
           </div>
           <button
             onClick={() => handleSaveOrSubmit('draft')}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 hover:bg-stone-100 transition"
+            className="ui-button ui-button-secondary"
           >
             <Save className="w-4 h-4 text-stone-500" />
             <span>Save Draft</span>
@@ -306,7 +303,7 @@ export function ListingWizard() {
           </div>
           <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
             <div
-              className="bg-brand-800 h-full transition-all duration-300 rounded-full"
+              className="bg-[var(--accent)] h-full transition-all duration-300 rounded-full"
               style={{ width: `${(currentStep / steps.length) * 100}%` }}
             />
           </div>
@@ -323,7 +320,7 @@ export function ListingWizard() {
             {!user?.phone_verified && (
               <Link
                 href="/auth/verify-phone"
-                className="inline-block mt-1 underline font-black text-rose-900"
+                className="inline-block mt-1 underline font-semibold text-rose-900"
               >
                 Click here to complete phone verification &rarr;
               </Link>
@@ -333,7 +330,7 @@ export function ListingWizard() {
       )}
 
       {/* Wizard Step Container */}
-      <div className="bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div className="ui-card space-y-6 p-4 sm:p-8">
         {/* STEP 1: Intent & Category */}
         {currentStep === 1 && (
           <div className="space-y-6">
@@ -341,7 +338,7 @@ export function ListingWizard() {
 
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-2">Transaction Type</label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
                   { label: 'Sell Property', val: 'buy' },
                   { label: 'Rent Out', val: 'rent' },
@@ -353,7 +350,7 @@ export function ListingWizard() {
                     onClick={() => setTransactionType(t.val as TransactionType)}
                     className={`py-3 px-4 rounded-2xl text-xs font-bold border text-center transition ${
                       transactionType === t.val
-                        ? 'bg-brand-800 text-white border-brand-800 shadow-sm'
+                        ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800 shadow-sm'
                         : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
                     }`}
                   >
@@ -380,7 +377,7 @@ export function ListingWizard() {
                     onClick={() => setCategory(c.val as PropertyCategory)}
                     className={`py-3 px-3 rounded-2xl text-xs font-semibold border text-center transition ${
                       category === c.val
-                        ? 'bg-brand-800 text-white border-brand-800 shadow-sm'
+                        ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800 shadow-sm'
                         : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
                     }`}
                   >
@@ -392,7 +389,7 @@ export function ListingWizard() {
 
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-2">You are listing as:</label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
                   { label: 'Property Owner', val: 'owner' },
                   { label: 'RERA Certified Agent', val: 'agent' },
@@ -404,7 +401,7 @@ export function ListingWizard() {
                     onClick={() => setSellerType(s.val as SellerType)}
                     className={`py-2.5 px-3 rounded-2xl text-xs font-semibold border text-center transition ${
                       sellerType === s.val
-                        ? 'bg-stone-900 text-white border-stone-900'
+                        ? 'bg-[var(--mint)] text-[var(--heading)] border-stone-900'
                         : 'bg-stone-50 text-stone-700 border-stone-200'
                     }`}
                   >
@@ -423,8 +420,8 @@ export function ListingWizard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">State / Union Territory</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-state-union-territory">State / Union Territory</label>
+                <select id="listingwizard-state-union-territory"
                   value={state}
                   onChange={(e) => setState(e.target.value)}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-800"
@@ -438,8 +435,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">City</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-city">City</label>
+                <select id="listingwizard-city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-800"
@@ -455,8 +452,8 @@ export function ListingWizard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Locality / Sector</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-locality-sector">Locality / Sector</label>
+                <input id="listingwizard-locality-sector"
                   type="text"
                   required
                   value={locality}
@@ -467,8 +464,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Sub-Locality / Street</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-sub-locality-street">Sub-Locality / Street</label>
+                <input id="listingwizard-sub-locality-street"
                   type="text"
                   value={subLocality}
                   onChange={(e) => setSubLocality(e.target.value)}
@@ -480,8 +477,8 @@ export function ListingWizard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Society / Project / Building Name</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-society-project-building-name">Society / Project / Building Name</label>
+                <input id="listingwizard-society-project-building-name"
                   type="text"
                   value={societyName}
                   onChange={(e) => setSocietyName(e.target.value)}
@@ -491,8 +488,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">PIN Code (6 Digits)</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-pin-code-6-digits">PIN Code (6 Digits)</label>
+                <input id="listingwizard-pin-code-6-digits"
                   type="text"
                   maxLength={6}
                   value={pinCode}
@@ -504,8 +501,8 @@ export function ListingWizard() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Full Address (Internal Record)</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-full-address-internal-record">Full Address (Internal Record)</label>
+              <input id="listingwizard-full-address-internal-record"
                 type="text"
                 value={addressLine}
                 onChange={(e) => setAddressLine(e.target.value)}
@@ -553,10 +550,10 @@ export function ListingWizard() {
               }}
             />
 
-            <div className="grid grid-cols-2 gap-4 pt-2">
+            <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Latitude</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-latitude">Latitude</label>
+                <input id="listingwizard-latitude"
                   type="number"
                   step="0.000001"
                   value={latitude}
@@ -565,8 +562,8 @@ export function ListingWizard() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Longitude</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-longitude">Longitude</label>
+                <input id="listingwizard-longitude"
                   type="number"
                   step="0.000001"
                   value={longitude}
@@ -591,8 +588,8 @@ export function ListingWizard() {
             <h2 className="text-lg font-bold text-stone-900">4. Specifications &amp; Measurements</h2>
 
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Listing Headline / Title</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-listing-headline-title">Listing Headline / Title</label>
+              <input id="listingwizard-listing-headline-title"
                 type="text"
                 required
                 value={title}
@@ -602,10 +599,10 @@ export function ListingWizard() {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Bedrooms</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-bedrooms">Bedrooms</label>
+                <select id="listingwizard-bedrooms"
                   value={bedrooms}
                   onChange={(e) => setBedrooms(Number(e.target.value))}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
@@ -619,8 +616,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Bathrooms</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-bathrooms">Bathrooms</label>
+                <select id="listingwizard-bathrooms"
                   value={bathrooms}
                   onChange={(e) => setBathrooms(Number(e.target.value))}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
@@ -634,8 +631,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Balconies</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-balconies">Balconies</label>
+                <select id="listingwizard-balconies"
                   value={balconies}
                   onChange={(e) => setBalconies(Number(e.target.value))}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
@@ -673,8 +670,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Super Built-up Area</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-super-built-up-area">Super Built-up Area</label>
+                <input id="listingwizard-super-built-up-area"
                   type="number"
                   value={superBuiltUpArea}
                   onChange={(e) => setSuperBuiltUpArea(Number(e.target.value))}
@@ -685,8 +682,8 @@ export function ListingWizard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Furnishing Status</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-furnishing-status">Furnishing Status</label>
+                <select id="listingwizard-furnishing-status"
                   value={furnishing}
                   onChange={(e) => setFurnishing(e.target.value as FurnishingStatus)}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
@@ -698,8 +695,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Facing</label>
-                <select
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-facing">Facing</label>
+                <select id="listingwizard-facing"
                   value={facing}
                   onChange={(e) => setFacing(e.target.value)}
                   className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
@@ -713,8 +710,8 @@ export function ListingWizard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">RERA Number (if applicable)</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-rera-number-if-applicable">RERA Number (if applicable)</label>
+                <input id="listingwizard-rera-number-if-applicable"
                   type="text"
                   value={reraId}
                   onChange={(e) => setReraId(e.target.value)}
@@ -739,7 +736,7 @@ export function ListingWizard() {
                 type="number"
                 value={price}
                 onChange={(e) => setPrice(Number(e.target.value))}
-                className="w-full text-base font-black p-3.5 rounded-xl border border-stone-300 text-stone-900"
+                className="w-full text-base font-semibold p-3.5 rounded-xl border border-stone-300 text-stone-900"
               />
               <div className="mt-2 text-xs font-bold text-emerald-800">
                 Formatted: {formatIndianPrice(price, { perMonth: transactionType !== 'buy' })}
@@ -748,8 +745,8 @@ export function ListingWizard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Monthly Maintenance (₹)</label>
-                <input
+                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-monthly-maintenance">Monthly Maintenance (₹)</label>
+                <input id="listingwizard-monthly-maintenance"
                   type="number"
                   value={maintenanceCharge}
                   onChange={(e) => setMaintenanceCharge(Number(e.target.value))}
@@ -759,8 +756,8 @@ export function ListingWizard() {
 
               {transactionType !== 'buy' && (
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">Security Deposit (₹)</label>
-                  <input
+                  <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-security-deposit">Security Deposit (₹)</label>
+                  <input id="listingwizard-security-deposit"
                     type="number"
                     value={securityDeposit}
                     onChange={(e) => setSecurityDeposit(Number(e.target.value))}
@@ -829,7 +826,7 @@ export function ListingWizard() {
               <button
                 type="button"
                 onClick={addPhoto}
-                className="px-5 bg-stone-900 text-white rounded-xl text-xs font-bold hover:bg-stone-800 transition"
+                className="px-5 bg-[var(--mint)] text-[var(--heading)] rounded-xl text-xs font-bold hover:bg-[var(--sage)] transition"
               >
                 Add
               </button>
@@ -842,7 +839,7 @@ export function ListingWizard() {
                   className="relative aspect-[16/10] rounded-xl overflow-hidden border border-stone-200 group"
                 >
                   <img src={m.url} alt={m.caption} className="w-full h-full object-cover" />
-                  <div className="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                  <div className="absolute top-2 left-2 bg-white text-[var(--action)] text-[10px] font-bold px-2 py-0.5 rounded">
                     {m.is_cover ? 'Cover Photo' : `Photo ${idx + 1}`}
                   </div>
                 </div>
@@ -922,7 +919,7 @@ export function ListingWizard() {
         )}
 
         {/* Wizard Controls Footer */}
-        <div className="pt-6 border-t border-stone-100 flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-6">
           {currentStep > 1 ? (
             <button
               type="button"
@@ -940,7 +937,7 @@ export function ListingWizard() {
             <button
               type="button"
               onClick={() => setCurrentStep(currentStep + 1)}
-              className="flex items-center gap-1.5 px-6 py-2.5 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+              className="flex items-center gap-1.5 px-6 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-sm"
             >
               <span>Continue</span>
               <ArrowRight className="w-4 h-4" />
@@ -950,7 +947,7 @@ export function ListingWizard() {
               type="button"
               onClick={() => handleSaveOrSubmit('pending_review')}
               disabled={isSubmitting}
-              className="flex items-center gap-1.5 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50"
+              className="flex items-center gap-1.5 px-6 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isSubmitting ? 'Submitting...' : 'Submit Listing for Moderation'}</span>

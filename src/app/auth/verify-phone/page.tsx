@@ -113,7 +113,7 @@ export default function VerifyPhonePage() {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-stone-200 shadow-xl space-y-6">
+      <div className="max-w-md w-full bg-white rounded-2xl p-5 sm:p-8 border border-[var(--border)] shadow-[var(--shadow)] space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto shadow-sm">
             <ShieldCheck className="w-6 h-6 text-emerald-700" />
@@ -150,7 +150,7 @@ export default function VerifyPhonePage() {
         {step === 'input' ? (
           <form onSubmit={handleRequestOtp} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
+              <label htmlFor="verify-phone-number" className="block text-sm font-medium text-stone-700 mb-1">
                 Indian Mobile Number
               </label>
               <div className="flex rounded-xl border border-stone-200 overflow-hidden focus-within:ring-2 focus-within:ring-brand-700">
@@ -158,6 +158,8 @@ export default function VerifyPhonePage() {
                   +91
                 </span>
                 <input
+                  id="verify-phone-number"
+                  autoComplete="tel-national"
                   type="tel"
                   required
                   maxLength={10}
@@ -167,15 +169,15 @@ export default function VerifyPhonePage() {
                   className="w-full text-xs p-3 font-semibold text-stone-900 focus:outline-none"
                 />
               </div>
-              <p className="text-[11px] text-stone-400 mt-1">
-                A 6-digit one-time password (OTP) will be sent via SMS.
+              <p className="text-[11px] text-slate-600 mt-1">
+                The local demo displays the verification code on this page.
               </p>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
+              className="ui-button ui-button-primary w-full"
             >
               <span>{isLoading ? 'Dispatching OTP...' : 'Send Verification OTP'}</span>
               <ArrowRight className="w-4 h-4" />
@@ -185,7 +187,7 @@ export default function VerifyPhonePage() {
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-stone-700">Enter 6-Digit OTP</label>
+                <label htmlFor="verify-phone-code" className="text-sm font-medium text-stone-700">Verification code</label>
                 <button
                   type="button"
                   onClick={() => setStep('input')}
@@ -195,7 +197,10 @@ export default function VerifyPhonePage() {
                 </button>
               </div>
               <input
+                id="verify-phone-code"
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 required
                 maxLength={6}
                 value={otpCode}
@@ -208,14 +213,14 @@ export default function VerifyPhonePage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50"
+              className="ui-button ui-button-primary w-full"
             >
               {isLoading ? 'Verifying...' : 'Verify OTP & Confirm Identity'}
             </button>
 
             <div className="text-center pt-2">
               {cooldown > 0 ? (
-                <span className="text-[11px] text-stone-400 font-medium flex items-center justify-center gap-1">
+                <span className="text-[11px] text-slate-600 font-medium flex items-center justify-center gap-1">
                   <Clock className="w-3.5 h-3.5" />
                   Resend code in {cooldown}s
                 </span>

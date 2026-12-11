@@ -49,3 +49,42 @@ Some existing type and React effect patterns remain ESLint warnings. Follow-up w
 - Vitest passed all 23 tests across four files. npm reported zero known dependency vulnerabilities.
 - The production smoke test returned 503 for the home page and public and admin APIs by default. With the explicit loopback-only demo opt-in, five UI routes and property search returned 200 and an unknown detail ID returned 404.
 - The property types and SQL migrations match the cleaned baseline. No live Supabase, OAuth, SMS, or Google Maps service was used during verification.
+
+## Phase 2 — Light design system and responsive UI
+
+Phase 2 branched from the merged Phase 1 main at `60d85e0`. It retains the existing routes, demo authentication and persistence, server request gate, migrations, and domain contracts.
+
+- Replaced the shared header and footer with a light shell, horizontal desktop navigation, safe-area-aware mobile navigation, and keyboard-dismissable city and account menus. The existing demo personas and account actions remain available from the account menu.
+- Added the requested color and spacing tokens, local Inter, restrained surfaces, focus states and reduced-motion support in `src/app/globals.css` and Tailwind.
+- Created shared controls, cards, segmented controls, toast, status, skeleton, empty state, and pagination in `src/components/ui/primitives.tsx`. Extended the native dialog into desktop dialogs, mobile bottom sheets, and a filter drawer. Inquiry, reporting, and gallery overlays use the same dialog.
+- Redesigned the discovery home, search, listing cards and details, photos, login and verification screens, listing wizard, lister dashboard, and administration. Search uses the existing API's page/limit support and shares filters in the URL. The admin user table uses a labelled scroll region on narrow screens.
+- Kept app dependencies and SQL migrations unchanged. Inter is served with its SIL Open Font License. The homepage reuses the exterior photo already referenced by the listing wizard, served locally under the Unsplash License. No asset subscription or new service is needed.
+
+Asset sources
+
+- [Inter source and license](https://github.com/rsms/inter)
+- [Existing exterior photo](https://images.unsplash.com/photo-1600585154340-be6161a56a0c)
+- [Unsplash License](https://unsplash.com/license)
+
+### Verify and run
+
+Use the Node versions specified in README.md. No new environment configuration is required. Run:
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm audit
+npm run dev -- --hostname 127.0.0.1
+```
+
+The existing prototype still uses demo identities and in-memory data. Google Maps key handling is retained; the no-key fallback can be checked locally. A paid map integration or live data deployment is outside Phase 2.
+
+### Phase 2 verification results
+
+- TypeScript, ESLint, all 30 Vitest tests, and the production build passed. This includes seven new search URL regression cases. ESLint reported 0 errors and 97 warnings. npm audit reported 0 known vulnerabilities.
+- Chromium checked all existing UI routes on the production build at 320×720, 390×844, 768×1024, 844×390, 1440×900, and 3840×2160. It exercised all eight wizard steps, pagination, keyboard dismissal and focus restoration, the map fallback, adaptive listing grids, and the populated admin table. Test fixtures populated otherwise empty property views. No document-level horizontal overflow was observed.
+- A narrow-screen axe smoke scan of seven top-level routes reported zero violations from the enabled WCAG 2.0 A/AA and 2.1 AA rules. Live Google Maps and external authentication were outside this verification.
+- The default hosted prototype gate returned 503 for home, property search and the admin users API. No credentials, dependencies or database changes were introduced.

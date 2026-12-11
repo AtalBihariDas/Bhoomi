@@ -6,6 +6,7 @@
 // ==============================================================================
 
 import React, { useState } from 'react';
+import { Button, Input } from '@/components/ui/primitives';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth/context';
 import { Building2, CheckCircle2, ShieldCheck, Mail } from 'lucide-react';
@@ -13,7 +14,7 @@ import Link from 'next/link';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, signInWithGoogle, signInWithEmail, switchPersona, isLoading } = useAuth();
+  const { signInWithGoogle, signInWithEmail, switchPersona, isLoading } = useAuth();
   const [email, setEmail] = useState('');
 
   const handleGoogleLogin = async () => {
@@ -30,15 +31,15 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-stone-200 shadow-xl space-y-6">
+      <div className="max-w-md w-full bg-white rounded-2xl p-5 sm:p-8 border border-[var(--border)] shadow-[var(--shadow)] space-y-6">
         {/* Logo */}
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-brand-800 text-white flex items-center justify-center mx-auto shadow-md">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--mint)] text-[var(--action)] flex items-center justify-center mx-auto shadow-md">
             <Building2 className="w-6 h-6 text-emerald-400" />
           </div>
           <h1 className="text-2xl font-black text-stone-900 tracking-tight">Sign in to Bhoomi</h1>
           <p className="text-xs text-stone-500">
-            India&apos;s verified real estate exchange for buyers, owners &amp; RERA agents
+            Use a demo account to test the listing tools.
           </p>
         </div>
 
@@ -72,38 +73,23 @@ export default function LoginPage() {
 
         <div className="relative flex items-center justify-center">
           <div className="border-t border-stone-200 w-full" />
-          <span className="bg-white px-3 text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+          <span className="bg-white px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
             or email
           </span>
         </div>
 
         {/* 2. Email Sign In */}
         <form onSubmit={handleEmailLogin} className="space-y-3">
-          <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Email Address</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. yourname@domain.in"
-              className="w-full text-xs p-3 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-brand-700"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full py-3 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
-          >
-            Sign in with Email
-          </button>
+          <Input label="Email address" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" />
+          <Button type="submit" className="w-full" disabled={isLoading}>Continue with email</Button>
         </form>
 
         {/* 3. 1-Click Evaluation Personas */}
         <div className="pt-4 border-t border-stone-100 space-y-2">
-          <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block text-center">
+          <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block text-center">
             Instant Demo Sign-In
           </span>
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 text-sm">
             <button
               onClick={() => {
                 switchPersona('owner');
@@ -112,7 +98,7 @@ export default function LoginPage() {
               className="p-2.5 rounded-xl border border-stone-200 hover:bg-brand-50 hover:border-brand-700 font-bold text-stone-700 text-left transition"
             >
               <div className="text-brand-800">Verified Owner</div>
-              <div className="text-[10px] text-stone-400 font-normal">Rajesh K. Mehta</div>
+              <div className="text-[10px] text-slate-600 font-normal">Rajesh K. Mehta</div>
             </button>
 
             <button
@@ -123,7 +109,7 @@ export default function LoginPage() {
               className="p-2.5 rounded-xl border border-stone-200 hover:bg-brand-50 hover:border-brand-700 font-bold text-stone-700 text-left transition"
             >
               <div className="text-brand-800">RERA Agent</div>
-              <div className="text-[10px] text-stone-400 font-normal">Ananya Deshmukh</div>
+              <div className="text-[10px] text-slate-600 font-normal">Ananya Deshmukh</div>
             </button>
 
             <button
@@ -134,7 +120,7 @@ export default function LoginPage() {
               className="p-2.5 rounded-xl border border-stone-200 hover:bg-purple-50 hover:border-purple-600 font-bold text-purple-900 text-left transition"
             >
               <div>Moderator</div>
-              <div className="text-[10px] text-stone-400 font-normal">Priya Nambiar</div>
+              <div className="text-[10px] text-slate-600 font-normal">Priya Nambiar</div>
             </button>
 
             <button
@@ -145,7 +131,7 @@ export default function LoginPage() {
               className="p-2.5 rounded-xl border border-stone-200 hover:bg-purple-50 hover:border-purple-600 font-bold text-purple-900 text-left transition"
             >
               <div>Administrator</div>
-              <div className="text-[10px] text-stone-400 font-normal">Vikramaditya Sharma</div>
+              <div className="text-[10px] text-slate-600 font-normal">Vikramaditya Sharma</div>
             </button>
           </div>
         </div>
