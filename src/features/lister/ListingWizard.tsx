@@ -35,7 +35,7 @@ import {
   Lock,
 } from 'lucide-react';
 import Link from 'next/link';
-import { GoogleLocationPicker } from './GoogleLocationPicker';
+import { GoogleLocationPicker } from '@/features/maps/GoogleLocationPicker';
 
 export function ListingWizard() {
   const router = useRouter();
