@@ -1,29 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { PropertyRepository } from '@/lib/data/repository';
+import { z } from 'zod';
+import { route, rpc, success } from '@/lib/api/http';
+import { id } from '@/lib/api/validation';
 
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const lat = Number(searchParams.get('lat'));
-    const lng = Number(searchParams.get('lng'));
-    const price = Number(searchParams.get('price'));
-    const excludeId = searchParams.get('excludeId') || undefined;
-
-    if (isNaN(lat) || isNaN(lng) || isNaN(price)) {
-      return NextResponse.json(
-        { success: false, error: 'Valid lat, lng, and price query parameters are required.' },
-        { status: 400 }
-      );
-    }
-
-    const duplicates = PropertyRepository.findDuplicates(lat, lng, price, excludeId);
-
-    return NextResponse.json({
-      success: true,
-      data: duplicates,
-      count: duplicates.length,
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
+export const GET = route(async (request: Request) => {
+  const input = z.object({ lat:z.coerce.number().min(-90).max(90), lng:z.coerce.number().min(-180).max(180), price:z.coerce.number().min(1).max(9999999999), excludeId:id.optional() })
+    .parse(Object.fromEntries(new URL(request.url).searchParams));
+  return success(await rpc('bhoomi_duplicates',{ latitude:input.lat,longitude:input.lng,asking_price:input.price,exclude_id:input.excludeId ?? null },'staff'));
+});

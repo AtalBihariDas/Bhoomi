@@ -94,7 +94,6 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           propertyId: selectedProperty.id,
-          reviewerId: user.id,
           decision,
           notes: moderationNotes || `Decision: ${decision}`,
         }),
@@ -124,7 +123,6 @@ export default function AdminPage() {
           userId: targetUserId,
           isSuspended: !currentStatus,
           suspensionReason: currentStatus ? undefined : 'Administrative compliance suspension',
-          actorId: user.id,
         }),
       });
       const data = await res.json();
@@ -162,7 +160,7 @@ export default function AdminPage() {
           Only accounts with Moderator or Administrator privileges may access this compliance panel.
         </p>
         <p className="text-xs text-stone-500">
-          Choose Moderator or Administrator from the demo persona selector in your account menu.
+          An administrator can grant access in the database.
         </p>
       </div>
     );
@@ -320,12 +318,7 @@ export default function AdminPage() {
                         {selectedProperty.location?.longitude.toFixed(4)}
                       </span>
                     </div>
-                    <div>
-                      <span className="text-slate-600 block text-[10px]">Lister Phone Verified:</span>
-                      <span className="font-bold text-emerald-700">
-                        {selectedProperty.lister?.phone_verified ? 'Yes (Verified)' : 'Pending'}
-                      </span>
-                    </div>
+
                   </div>
 
                   {/* Moderation Notes Input */}
@@ -466,7 +459,7 @@ export default function AdminPage() {
           <div>
             <h2 className="text-lg font-semibold text-stone-900">Platform Accounts &amp; Identities</h2>
             <p className="text-xs text-stone-500 mt-0.5">
-              Manage permissions, phone verification status, and account suspension enforcement.
+              Review account roles and suspension status.
             </p>
           </div>
 
@@ -476,7 +469,6 @@ export default function AdminPage() {
                 <tr>
                   <th className="p-3">User</th>
                   <th className="p-3">Role</th>
-                  <th className="p-3">Phone Verification</th>
                   <th className="p-3">Status</th>
                   <th className="p-3 text-right">Actions</th>
                 </tr>
@@ -489,16 +481,7 @@ export default function AdminPage() {
                       <div className="text-slate-600 text-[11px]">{u.email}</div>
                     </td>
                     <td className="p-3 font-semibold capitalize">{u.role}</td>
-                    <td className="p-3">
-                      {u.phone_verified ? (
-                        <span className="text-emerald-700 font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {u.phone}
-                        </span>
-                      ) : (
-                        <span className="text-amber-600 font-medium">Unverified</span>
-                      )}
-                    </td>
+
                     <td className="p-3">
                       {u.is_suspended ? (
                         <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-[10px] font-bold">
@@ -511,7 +494,7 @@ export default function AdminPage() {
                       )}
                     </td>
                     <td className="p-3 text-right">
-                      {u.role !== 'admin' && (
+                      {user?.role === 'admin' && !['admin','moderator'].includes(u.role) && (
                         <button
                           onClick={() => handleToggleSuspension(u.id, u.is_suspended)}
                           className={`px-3 py-1 rounded-lg font-bold text-[11px] transition ${

@@ -61,7 +61,6 @@ export function ListingWizard() {
   const [addressLine, setAddressLine] = useState('');
   const [latitude, setLatitude] = useState(19.076);
   const [longitude, setLongitude] = useState(72.8777);
-  const [hideExactAddress, setHideExactAddress] = useState(true);
 
   // Specifications
   const [title, setTitle] = useState('');
@@ -93,48 +92,29 @@ export function ListingWizard() {
     'Covered Parking',
   ]);
 
-  // Photos
-  const [mediaList, setMediaList] = useState<PropertyMedia[]>([
-    {
-      id: 'm-1',
-      property_id: '',
-      media_type: 'image',
-      url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&auto=format&fit=crop&q=80',
-      caption: 'Main Living Room with Balcony',
-      sort_order: 1,
-      is_cover: true,
-    },
-    {
-      id: 'm-2',
-      property_id: '',
-      media_type: 'image',
-      url: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?w=1200&auto=format&fit=crop&q=80',
-      caption: 'Master Bedroom',
-      sort_order: 2,
-      is_cover: false,
-    },
-  ]);
-  const [newPhotoUrl, setNewPhotoUrl] = useState('');
+  const [mediaList, setMediaList] = useState<{ storage_path: string; url: string; caption: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  async function uploadPhoto(file: File) {
+    if (uploading || mediaList.length >= 10) return;
+    setUploading(true);
+    setErrorMessage('');
+    try {
+      const response = await fetch('/api/property-images', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setMediaList((current) => [...current, { storage_path: result.data.storage_path, url: URL.createObjectURL(file), caption: file.name.slice(0,160) }]);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Photo upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const toggleAmenity = (name: string) => {
     setSelectedAmenities((prev) =>
       prev.includes(name) ? prev.filter((a) => a !== name) : [...prev, name]
     );
-  };
-
-  const addPhoto = () => {
-    if (!newPhotoUrl.trim()) return;
-    const item: PropertyMedia = {
-      id: `img-${Date.now()}`,
-      property_id: '',
-      media_type: 'image',
-      url: newPhotoUrl.trim(),
-      caption: `Photo ${mediaList.length + 1}`,
-      sort_order: mediaList.length + 1,
-      is_cover: mediaList.length === 0,
-    };
-    setMediaList([...mediaList, item]);
-    setNewPhotoUrl('');
   };
 
   const steps = [
@@ -156,14 +136,6 @@ export function ListingWizard() {
       return;
     }
 
-    // Security check: Phone verification is MANDATORY before submitting for moderation
-    if (status === 'pending_review' && !user.phone_verified) {
-      setErrorMessage(
-        'Mandatory Phone Verification Required: You must verify your Indian phone number via OTP before your listing can be submitted to moderation.'
-      );
-      return;
-    }
-
     if (!title.trim()) {
       setErrorMessage('Please provide a property title.');
       return;
@@ -178,7 +150,6 @@ export function ListingWizard() {
 
     try {
       const payload = {
-        lister_id: user.id,
         title,
         description: description || `${bedrooms} BHK ${category} in ${locality}, ${city}`,
         transaction_type: transactionType,
@@ -195,12 +166,11 @@ export function ListingWizard() {
           locality,
           sub_locality: subLocality,
           project_society_name: societyName,
-          pin_code: pinCode || '400001',
+          pin_code: pinCode,
           landmark,
           address_line: addressLine || `${societyName}, ${locality}, ${city}`,
           latitude,
           longitude,
-          hide_exact_address: hideExactAddress,
         },
         attributes: {
           bedrooms,
@@ -216,16 +186,14 @@ export function ListingWizard() {
           age_of_property: ageOfProperty,
           rera_id: reraId || undefined,
           amenities: selectedAmenities,
-          utilities: ['24x7 Water Supply', 'High-Speed Internet Cable'],
         },
-        media: mediaList,
+        media: mediaList.map(({ storage_path, caption }) => ({ storage_path, caption })),
       };
 
       const res = await fetch('/api/properties', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': user.id,
         },
         body: JSON.stringify(payload),
       });
@@ -285,7 +253,7 @@ export function ListingWizard() {
           </div>
           <button
             onClick={() => handleSaveOrSubmit('draft')}
-            disabled={isSubmitting}
+            disabled={isSubmitting || uploading}
             className="ui-button ui-button-secondary"
           >
             <Save className="w-4 h-4 text-stone-500" />
@@ -317,14 +285,7 @@ export function ListingWizard() {
           <div className="space-y-1">
             <div className="font-bold">Action Required:</div>
             <div>{errorMessage}</div>
-            {!user?.phone_verified && (
-              <Link
-                href="/auth/verify-phone"
-                className="inline-block mt-1 underline font-semibold text-rose-900"
-              >
-                Click here to complete phone verification &rarr;
-              </Link>
-            )}
+
           </div>
         </div>
       )}
@@ -512,23 +473,7 @@ export function ListingWizard() {
             </div>
 
             {/* Privacy Toggle */}
-            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-brand-700" />
-                  <span>Public Map Privacy Protection</span>
-                </div>
-                <p className="text-[11px] text-stone-500 mt-0.5">
-                  Show approximate locality circle to visitors instead of exact doorstep coordinates.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={hideExactAddress}
-                onChange={(e) => setHideExactAddress(e.target.checked)}
-                className="w-4 h-4 accent-brand-800 rounded cursor-pointer"
-              />
-            </div>
+            <p className="text-sm">Bhoomi shows approximate coordinates publicly and keeps the precise location private.</p>
           </div>
         )}
 
@@ -815,32 +760,30 @@ export function ListingWizard() {
           <div className="space-y-5">
             <h2 className="text-lg font-bold text-stone-900">7. Property Photographs</h2>
 
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={newPhotoUrl}
-                onChange={(e) => setNewPhotoUrl(e.target.value)}
-                placeholder="Paste high-res image URL (e.g. Unsplash or Supabase Storage)"
-                className="w-full text-xs p-3 rounded-xl border border-stone-200"
-              />
-              <button
-                type="button"
-                onClick={addPhoto}
-                className="px-5 bg-[var(--mint)] text-[var(--heading)] rounded-xl text-xs font-bold hover:bg-[var(--sage)] transition"
-              >
-                Add
-              </button>
-            </div>
+            <label className="block space-y-2 text-sm">
+              <span>Upload a JPEG, PNG or WebP photo, up to 4 MB</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="ui-field"
+                disabled={uploading || mediaList.length >= 10} onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void uploadPhoto(file);
+                  event.target.value = '';
+                }} />
+            </label>
+            {uploading && <p role="status">Uploading photo…</p>}
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {mediaList.map((m, idx) => (
                 <div
-                  key={m.id || idx}
+                  key={m.storage_path}
                   className="relative aspect-[16/10] rounded-xl overflow-hidden border border-stone-200 group"
                 >
                   <img src={m.url} alt={m.caption} className="w-full h-full object-cover" />
+                  <button type="button" className="absolute bottom-1 right-1 ui-button ui-button-secondary !px-2" onClick={() => {
+                    URL.revokeObjectURL(m.url);
+                    setMediaList((current) => current.filter((photo) => photo.storage_path !== m.storage_path));
+                  }}>Remove</button>
                   <div className="absolute top-2 left-2 bg-white text-[var(--action)] text-[10px] font-bold px-2 py-0.5 rounded">
-                    {m.is_cover ? 'Cover Photo' : `Photo ${idx + 1}`}
+                    {idx === 0 ? 'Cover Photo' : `Photo ${idx + 1}`}
                   </div>
                 </div>
               ))}
@@ -860,19 +803,7 @@ export function ListingWizard() {
                 <div className="text-sm font-bold text-stone-900">{user?.full_name}</div>
                 <div className="text-xs text-stone-500">{user?.email}</div>
               </div>
-              <div>
-                {user?.phone_verified ? (
-                  <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 font-bold text-xs px-3 py-1 rounded-full">
-                    <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                    Phone Verified
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 font-bold text-xs px-3 py-1 rounded-full">
-                    <AlertCircle className="w-4 h-4 text-amber-700" />
-                    Phone Unverified
-                  </span>
-                )}
-              </div>
+
             </div>
 
             {/* Summary Grid */}
@@ -911,8 +842,7 @@ export function ListingWizard() {
                 Moderation Policy:
               </div>
               <p>
-                Every listing submitted to Bhoomi undergoes verification to eliminate fraud and maintain clean marketplace data.
-                Our moderation desk reviews the listing within 2 hours.
+                Submitted listings stay private until a moderator approves them.
               </p>
             </div>
           </div>
@@ -946,7 +876,7 @@ export function ListingWizard() {
             <button
               type="button"
               onClick={() => handleSaveOrSubmit('pending_review')}
-              disabled={isSubmitting}
+              disabled={isSubmitting || uploading}
               className="flex items-center gap-1.5 px-6 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />

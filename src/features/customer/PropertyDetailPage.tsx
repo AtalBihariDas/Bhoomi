@@ -13,7 +13,6 @@ import { PropertyGallery } from '@/components/property/PropertyGallery';
 import { PropertyInquiryModal } from '@/components/property/PropertyInquiryModal';
 import { ReportModal } from '@/components/property/ReportModal';
 import { PropertyCard } from '@/components/property/PropertyCard';
-import { INITIAL_PROPERTIES } from '@/lib/data/mockData';
 import {
   formatIndianPrice,
   formatPricePerSqFt,
@@ -46,6 +45,7 @@ export default function PropertyDetailPage() {
   const router = useRouter();
   const id = params?.id as string;
 
+  const [similarListings, setSimilarListings] = useState<Property[]>([]);
   const [property, setProperty] = useState<Property | null>(null);
   const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -57,16 +57,15 @@ export default function PropertyDetailPage() {
       try {
         const res = await fetch(`/api/properties/${id}`);
         const data = await res.json();
-        if (data.success && data.data) {
-          setProperty(data.data);
-        } else {
-          // Fallback to in-memory seed if id matches
-          const match = INITIAL_PROPERTIES.find((p) => p.id === id || p.slug === id);
-          if (match) setProperty(match);
+        setProperty(res.ok && data.success ? data.data : null);
+        if (res.ok && data.data) {
+          const category = encodeURIComponent(data.data.property_category);
+          void fetch(`/api/properties?category=${category}&limit=4`).then((reply) => reply.json())
+            .then((result) => setSimilarListings((result.data ?? []).filter((item: Property) => item.id !== data.data.id).slice(0,3)))
+            .catch(() => setSimilarListings([]));
         }
-      } catch (err) {
-        const match = INITIAL_PROPERTIES.find((p) => p.id === id || p.slug === id);
-        if (match) setProperty(match);
+      } catch {
+        setProperty(null);
       } finally {
         setIsLoading(false);
       }
@@ -108,15 +107,6 @@ export default function PropertyDetailPage() {
   const pricePerSqFt = property.attributes?.carpet_area
     ? formatPricePerSqFt(property.price, property.attributes.carpet_area)
     : '';
-
-  const whatsappMessage = encodeURIComponent(
-    `Hello ${property.lister?.full_name || 'Owner'}, I am contacting you regarding your Bhoomi listing: "${property.title}" in ${property.location?.locality}, ${property.location?.city} (${priceDisplay}). Please share more details.`
-  );
-  const whatsappUrl = `https://wa.me/${(property.lister?.phone || '+919876543210').replace(/[^0-9]/g, '')}?text=${whatsappMessage}`;
-
-  const similarListings = INITIAL_PROPERTIES.filter(
-    (p) => p.id !== property.id && p.status === 'published'
-  ).slice(0, 3);
 
   return (
     <div className="page-shell py-8 space-y-10">
@@ -394,58 +384,20 @@ export default function PropertyDetailPage() {
                 Send Inquiry &amp; Request Visit
               </button>
 
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3 bg-[var(--sage)] hover:bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-sm transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>Chat on WhatsApp</span>
-              </a>
-
-              <a
-                href={`tel:${property.lister?.phone || '+919876543210'}`}
-                className="w-full py-3 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition"
-              >
-                <Phone className="w-4 h-4 text-stone-600" />
-                <span>Call Lister</span>
-              </a>
-            </div>
-
-            {/* Lister Identity Card */}
-            <div className="pt-4 border-t border-stone-100 flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-[var(--mint)] text-[var(--action)] flex items-center justify-center font-bold text-sm shadow-inner shrink-0">
-                {property.lister?.full_name.substring(0, 2).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="font-bold text-xs text-stone-900 truncate">
-                  {property.lister?.full_name}
-                </div>
-                <div className="text-[11px] text-stone-500 capitalize">
-                  {property.seller_type} • Member on Bhoomi
-                </div>
-                {property.lister?.phone_verified && (
-                  <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-bold mt-0.5">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                    <span>Phone Verified Lister</span>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
       </div>
 
       {/* 4. SIMILAR LISTINGS */}
-      <section className="pt-10 border-t border-stone-200">
+      {similarListings.length > 0 && <section className="pt-10 border-t border-stone-200">
         <h3 className="text-xl font-semibold text-stone-900 mb-6">Similar Properties You May Like</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {similarListings.map((sim) => (
             <PropertyCard key={sim.id} property={sim} />
           ))}
         </div>
-      </section>
+      </section>}
 
       {/* INQUIRY MODAL */}
       <PropertyInquiryModal

@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, ChevronDown, Compass, House, LayoutDashboard, LogOut, MapPin, Plus, ShieldCheck, UserRound } from 'lucide-react';
+import { Building2, ChevronDown, Compass, House, LayoutDashboard, LogOut, MapPin, Plus, UserRound } from 'lucide-react';
 import { useAuth } from '@/lib/auth/context';
 import { TOP_INDIAN_CITIES } from '@/lib/data/indianCities';
 import { Dropdown } from '@/components/ui/Dropdown';
-import { Status } from '@/components/ui/primitives';
 
 const discovery = [
   { label: 'Buy', href: '/properties?type=buy' },
@@ -15,16 +14,8 @@ const discovery = [
   { label: 'Plots', href: '/properties?category=plot_land' },
 ];
 
-const personas = [
-  ['owner', 'Verified owner'],
-  ['agent', 'Agent'],
-  ['unverified', 'Unverified user'],
-  ['moderator', 'Moderator'],
-  ['admin', 'Administrator'],
-] as const;
-
 export function Header() {
-  const { user, signOut, switchPersona } = useAuth();
+  const { user } = useAuth();
   const pathname = usePathname();
   const isLister = pathname === '/dashboard' || pathname === '/list-property';
 
@@ -75,32 +66,20 @@ export function Header() {
             {isLister ? 'Find a property' : 'List a property'}
           </Link>
           {user ? (
-            <Dropdown label="Account and demo roles" trigger={<><UserRound size={18} aria-hidden="true" /><ChevronDown size={14} aria-hidden="true" /></>}>
+            <Dropdown label="Account" trigger={<><UserRound size={18} aria-hidden="true" /><ChevronDown size={14} aria-hidden="true" /></>}>
               {(close) => (
                 <>
                   <div className="space-y-2 border-b border-[var(--border)] px-3 pb-3 pt-2">
                     <p className="break-words font-semibold text-[var(--heading)]">{user.full_name}</p>
                     <p className="break-all text-xs">{user.email}</p>
-                    {user.phone_verified && <Status><ShieldCheck size={14} aria-hidden="true" /> Phone verified</Status>}
                   </div>
                   <Link href="/dashboard" onClick={close} className="ui-menu-item">Lister dashboard</Link>
-                  <Link href="/auth/verify-phone" onClick={close} className="ui-menu-item">Phone verification</Link>
+                  <Link href="/account" onClick={close} className="ui-menu-item">Account settings</Link>
+                  <Link href="/inbox" onClick={close} className="ui-menu-item">Messages</Link>
                   {(user.role === 'admin' || user.role === 'moderator') && <Link href="/admin" onClick={close} className="ui-menu-item">Administration</Link>}
-                  <label className="block border-t border-[var(--border)] px-3 pb-2 pt-3 text-xs font-semibold">
-                    Demo persona
-                    <select
-                      className="ui-field mt-1"
-                      value={user.role === 'registered' ? 'unverified' : user.role}
-                      onChange={(event) => {
-                        const persona = personas.find(([id]) => id === event.target.value);
-                        if (persona) switchPersona(persona[0]);
-                      }}
-                    >
-                      <option value="" disabled>Select persona</option>
-                      {personas.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-                    </select>
-                  </label>
-                  <button type="button" onClick={() => { void signOut(); close(); }} className="ui-menu-item"><LogOut size={17} aria-hidden="true" /> Sign out</button>
+                  <form action="/auth/logout" method="post">
+                    <button type="submit" className="ui-menu-item"><LogOut size={17} aria-hidden="true" /> Sign out</button>
+                  </form>
                 </>
               )}
             </Dropdown>

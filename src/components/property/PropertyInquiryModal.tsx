@@ -20,9 +20,7 @@ interface PropertyInquiryModalProps {
 
 export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInquiryModalProps) {
   const { user } = useAuth();
-  const [name, setName] = useState(user?.full_name || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState('');
   const [message, setMessage] = useState(
     `Hello, I would like to inquire about "${property.title}" in ${property.location?.locality}, ${property.location?.city}. Please share visit availability.`
   );
@@ -37,13 +35,13 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
     e.preventDefault();
     setError('');
 
-    if (!name.trim()) {
-      setError('Please enter your full name.');
+    if (!user) {
+      setError('Sign in to send a message about this property.');
       return;
     }
 
-    if (!isValidIndianMobile(phone)) {
-      setError('Please enter a valid 10-digit Indian mobile number.');
+    if (phone.trim() && !isValidIndianMobile(phone)) {
+      setError('Enter a valid Indian mobile number or leave it blank.');
       return;
     }
 
@@ -55,10 +53,7 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           property_id: property.id,
-          sender_id: user?.id,
-          sender_name: name,
-          sender_phone: normalizeIndianPhone(phone),
-          sender_email: email,
+          sender_phone: phone.trim() ? normalizeIndianPhone(phone) : undefined,
           message,
           scheduled_date: scheduledDate || undefined,
         }),
@@ -116,38 +111,14 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-your-full-name">Your Full Name</label>
-            <input id="propertyinquirymodal-your-full-name"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Ramesh Kumar"
-              className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-brand-700"
-            />
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-mobile-number-india">Mobile Number (India)</label>
               <input id="propertyinquirymodal-mobile-number-india"
                 type="tel"
-                required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="e.g. 9876543210"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-brand-700"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-email-optional">Email (Optional)</label>
-              <input id="propertyinquirymodal-email-optional"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
                 className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-brand-700"
               />
             </div>

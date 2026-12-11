@@ -247,7 +247,7 @@ export function PropertyMap({
           <div className="relative aspect-[16/9] w-full bg-stone-100">
             {selectedProperty.media?.[0]?.url ? (
               <Image
-                src={selectedProperty.media[0].url}
+                src={selectedProperty.media[0].url} unoptimized={selectedProperty.media[0].url.startsWith('/api/property-images/')}
                 alt={selectedProperty.title}
                 fill
                 className="object-cover"
