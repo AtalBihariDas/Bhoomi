@@ -8,7 +8,7 @@
 - [x] Add shared responsive navigation, controls, drawers, dialogs, and status feedback.
 - [x] Replace demo sign-in and caller-controlled authorization with server-verified Supabase identity.
 - [x] Integrate Supabase persistence, migration tests and Storage policies.
-- [ ] Run live Google OAuth and hosted Storage acceptance checks after project configuration.
+- [x] Run live Google OAuth and hosted Storage acceptance checks after project configuration.
 - [ ] Implement same-account customer/lister modes and the customer dashboard.
 - [ ] Migrate maps to a free option and implement standalone calculators.
 - [ ] Complete reactive favourites, comparison, messaging and notifications.
