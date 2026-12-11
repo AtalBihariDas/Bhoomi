@@ -17,7 +17,7 @@ npx supabase db push
 npx supabase migration list
 ```
 
-Create a **Free** project at [Supabase](https://supabase.com/dashboard) before linking. Find the project reference in **Settings → General**. Use a fresh dedicated project. The CLI applies versions `001` through `009` in order. Version `004` is intentionally a no-op. Check that `supabase migration list` reports all nine versions as applied remotely. The original demo seed is archived under `supabase/legacy`; leave it out of the migration run. On an existing database, test on a backed-up staging copy first. The migration replaces prototype grants and policies, renames `property_media` and `audit_logs`, and creates a private image bucket.
+Create a **Free** project at [Supabase](https://supabase.com/dashboard) before linking. Find the project reference in **Settings → General**. Use a fresh dedicated project. The CLI applies versions `001` through `012` in order. Version `004` is intentionally a no-op. Check that `supabase migration list` reports all twelve versions as applied remotely. The original demo seed is archived under `supabase/legacy`; leave it out of the migration run. On an existing database, test on a backed-up staging copy first. The migration replaces prototype grants and policies, renames `property_media` and `audit_logs`, and creates a private image bucket.
 
 Get the **Project URL** from the project's **Connect** dialog. Get the **Publishable key** there or under **Project Settings → API Keys → Publishable key**. It starts with `sb_publishable_`. Use the HTTPS API URL, not the PostgreSQL connection string. Copy these two values into `.env.local`, which Git ignores. The database password is only for CLI/database administration and the Google client secret belongs in the provider dashboard.
 
@@ -27,7 +27,19 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 BHOOMI_APP_URL=http://localhost:3000
 ```
 
-No service-role key is required. The optional legacy Maps key is separate from Google sign-in. Leave it empty for list search and manual coordinates without Maps billing.
+No service-role key is required. The app uses Leaflet and OpenStreetMap without a Maps billing account.
+
+## Maps and address lookup
+
+The default map uses standard OpenStreetMap tiles and visible contributor attribution. For a different tile provider, configure `NEXT_PUBLIC_MAP_TILE_URL` and its matching `NEXT_PUBLIC_MAP_ATTRIBUTION`. Follow the provider's terms and limits.
+
+Apply migration `012_phase7_maps.sql` before enabling nearby search and address lookup on a shared deployment. Near Me uses approximate coordinates to search the full result set before pagination. Radius and viewport filtering use the same rounded listing coordinates as the public map.
+
+Address lookup is optional. Set `NOMINATIM_CONTACT_EMAIL` to a monitored address and `BHOOMI_APP_URL` to the deployed site origin to enable it. The signed-in listing wizard searches on an explicit Find action, with identification, an application-wide database rate limit, and a bounded result cache. Use public locality names or landmarks. Manual pin placement and coordinate entry work without lookup. The operator can switch geocoders with `NOMINATIM_SEARCH_URL` or disable lookup by leaving the contact blank.
+
+- [Leaflet license](https://github.com/Leaflet/Leaflet/blob/main/LICENSE)
+- [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+- [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
 
 ## Google OAuth
 
@@ -66,7 +78,7 @@ Each teammate can use their own free project by following the database and Googl
 npm run lint
 npm run typecheck
 npm test
-npm run build
+npm run build -- --webpack
 npm audit
 ```
 

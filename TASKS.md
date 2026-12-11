@@ -10,6 +10,8 @@
 - [x] Integrate Supabase persistence, migration tests and Storage policies.
 - [x] Run live Google OAuth and hosted Storage acceptance checks after project configuration.
 - [x] Implement same-account customer/lister modes and the customer dashboard.
-- [ ] Migrate maps to a free option and implement standalone calculators.
+- [x] Integrate Leaflet, OpenStreetMap, location privacy, and the listing pin picker.
+- [ ] Apply map migration 012 to the hosted project and accept the Phase 7 PR.
+- [ ] Repeat the signed-in Phase 7 browser flow against hosted OAuth and Storage.
 - [ ] Complete reactive favourites, comparison, messaging and notifications.
 - [ ] Verify responsive behavior and deploy after the production blockers are resolved.

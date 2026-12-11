@@ -70,11 +70,16 @@ export const searchInput = z.object({
   collegeLat: z.coerce.number().pipe(latitude).optional(),
   collegeLng: z.coerce.number().pipe(longitude).optional(),
   maxDistanceKm: z.coerce.number().min(0.5).max(100).optional(),
+  nearLat: z.coerce.number().pipe(latitude).optional(),
+  nearLng: z.coerce.number().pipe(longitude).optional(),
+  nearRadiusKm: z.coerce.number().int().min(1).max(25).optional(),
   sort: z.enum(['newest','price_asc','price_desc','area_desc','relevance']).optional(),
   north: z.coerce.number().pipe(latitude).optional(), south: z.coerce.number().pipe(latitude).optional(),
   east: z.coerce.number().pipe(longitude).optional(), west: z.coerce.number().pipe(longitude).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1), limit: z.coerce.number().int().min(1).max(100).default(12),
 }).refine((value) => value.minPrice === undefined || value.maxPrice === undefined || value.minPrice <= value.maxPrice)
   .refine((value) => value.minArea === undefined || value.maxArea === undefined || value.minArea <= value.maxArea)
+  .refine(({ nearLat, nearLng, nearRadiusKm }) => [nearLat, nearLng, nearRadiusKm].every((value) => value === undefined)
+    || [nearLat, nearLng, nearRadiusKm].every((value) => value !== undefined))
   .refine(({ north,south,east,west }) => [north,south,east,west].every((v) => v === undefined) ||
     (north !== undefined && south !== undefined && east !== undefined && west !== undefined && north >= south && east >= west));

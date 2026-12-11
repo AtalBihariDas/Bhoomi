@@ -56,20 +56,26 @@ function SearchResults() {
   const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
   const [savingSearch, setSavingSearch] = useState(false);
   const [saveNotice, setSaveNotice] = useState('');
-  const viewportFilter = useRef<{ city: string | undefined; bounds: NonNullable<SearchFilterState['bounds']> } | null>(null);
+  const viewport = useRef<{ center: [number, number]; zoom: number } | null>(null);
+  const [area, setArea] = useState<{ city: string | undefined; bounds: NonNullable<SearchFilterState['bounds']> } | null>(null);
+  const [nearby, setNearby] = useState<{ coordinates: [number, number]; radius: number } | null>(null);
   const [result, setResult] = useState<{ query: string; properties: Property[]; total: number }>();
   const [failedQuery, setFailedQuery] = useState<string>();
   const [attempt, setAttempt] = useState(0);
 
-  const fetchKey = `${query}|limit=${loadedCount}`;
+  const fetchKey = JSON.stringify([query, loadedCount, area, nearby]);
 
   useEffect(() => {
     const controller = new AbortController();
     const current = parseSearchFilters(new URLSearchParams(query));
     const params = serializeSearchFilters(current);
-    const viewport = viewportFilter.current;
-    if (viewport && viewport.city === current.city) {
-      for (const [name, coordinate] of Object.entries(viewport.bounds)) params.set(name, String(coordinate));
+    if (area && area.city === current.city) {
+      for (const [name, coordinate] of Object.entries(area.bounds)) params.set(name, String(coordinate));
+    }
+    if (nearby) {
+      params.set('nearLat', String(nearby.coordinates[0]));
+      params.set('nearLng', String(nearby.coordinates[1]));
+      params.set('nearRadiusKm', String(nearby.radius));
     }
     params.set('limit', String(loadedCount));
     params.set('page', '1');
@@ -91,7 +97,7 @@ function SearchResults() {
       clearTimeout(delay);
       controller.abort();
     };
-  }, [query, loadedCount, fetchKey, attempt]);
+  }, [query, loadedCount, fetchKey, attempt, area, nearby]);
 
   function setFilters(next: SearchFilterState) {
     setLoadedCount(PAGE_SIZE);
@@ -100,7 +106,8 @@ function SearchResults() {
   }
 
   function reset() {
-    viewportFilter.current = null;
+    setArea(null);
+    setNearby(null);
     setLoadedCount(PAGE_SIZE);
     setFilters({ page: 1, sort_by: 'newest' });
   }
@@ -161,11 +168,14 @@ function SearchResults() {
     });
   }
 
+  if (area && area.city === filters.city) chips.push({ key: 'area-map', label: 'Map area', clear: () => setArea(null) });
+  if (nearby) chips.push({ key: 'near-map', label: `Near me: ${nearby.radius} km (approx.)`, clear: () => setNearby(null) });
+
   const properties = result?.query === fetchKey ? result.properties : [];
   const total = result?.query === fetchKey ? result.total : 0;
   const failed = failedQuery === fetchKey;
   const loading = result?.query !== fetchKey && !failed;
-  const hasMore = properties.length < total;
+  const hasMore = properties.length < total && loadedCount < 100;
 
   const filterPanel = (
     <FilterSidebar
@@ -227,7 +237,7 @@ function SearchResults() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => setLoadedCount((c) => c + PAGE_SIZE)}
+            onClick={() => setLoadedCount((current) => Math.min(100, current + PAGE_SIZE))}
           >
             Load more properties
           </Button>
@@ -340,7 +350,6 @@ function SearchResults() {
             options={viewOptions}
             value={view}
             onChange={(next) => {
-              if (next !== 'split') viewportFilter.current = null;
               setView(next);
             }}
           />
@@ -383,22 +392,31 @@ function SearchResults() {
       <div className={`grid min-w-0 gap-5 ${view === 'split' ? 'xl:grid-cols-2' : ''}`}>
         {view !== 'map' && cards}
         {view !== 'list' && (
-          <div className="h-[min(68dvh,38rem)] min-h-72 min-w-0">
+          <div className={`${view === 'map' ? 'h-[72dvh] min-h-80' : 'h-[min(68dvh,38rem)] min-h-72'} min-w-0`}>
             <PropertyMap
               properties={properties}
               highlightedPropertyId={highlight}
               onSelectProperty={(property) => setHighlight(property.id)}
-              onBoundsChange={
-                view === 'split'
-                  ? (bounds) => {
-                      viewportFilter.current = { city: filters.city, bounds };
-                    }
-                  : undefined
-              }
+              viewport={viewport}
+              nearby={nearby}
+              onNearbyChange={(next) => {
+                setArea(null);
+                setLoadedCount(PAGE_SIZE);
+                setNearby(next);
+              }}
+              onBoundsChange={(bounds) => {
+                setLoadedCount(PAGE_SIZE);
+                setArea({ city: filters.city, bounds });
+              }}
             />
           </div>
         )}
       </div>
+      {view === 'map' && hasMore && !loading && (
+        <Button variant="secondary" onClick={() => setLoadedCount((current) => Math.min(100, current + PAGE_SIZE))}>
+          Load more properties
+        </Button>
+      )}
     </div>
   );
 }
