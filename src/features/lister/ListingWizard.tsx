@@ -20,9 +20,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/context';
 import { Button, Card, Input, Segmented, Select, Status } from '@/components/ui/primitives';
+import { AreaUnitFields } from '@/features/calculators/AreaConverter';
+import { areaToolsHref, convertArea, unitConventions } from '@/features/calculators/area';
 import { LocationPicker } from '@/features/maps/LocationPicker';
-import { formatIndianNumber, formatIndianPrice } from '@/lib/formatters';
-import type { AreaUnit, FurnishingStatus, PropertyCategory, SellerType, TransactionType } from '@/types';
+import { formatArea, formatIndianNumber, formatIndianPrice } from '@/lib/formatters';
+import type { AreaConvention, AreaUnit, FurnishingStatus, PropertyCategory, SellerType, TransactionType } from '@/types';
 import {
   PROPERTY_OPTIONS,
   calculateMonthlyTotalRent,
@@ -90,6 +92,7 @@ export function ListingWizard() {
   const [area, setArea] = useState(1100);
   const [builtUpArea, setBuiltUpArea] = useState(0);
   const [areaUnit, setAreaUnit] = useState<AreaUnit>('sq_ft');
+  const [areaConvention, setAreaConvention] = useState<AreaConvention>('standard');
   const [bedrooms, setBedrooms] = useState(2);
   const [bathrooms, setBathrooms] = useState(2);
   const [furnishing, setFurnishing] = useState<FurnishingStatus>('semi_furnished');
@@ -145,7 +148,10 @@ export function ListingWizard() {
       if (typeof d.description === 'string') setDescription(d.description);
       if (typeof d.area === 'number') setArea(d.area);
       if (typeof d.builtUpArea === 'number') setBuiltUpArea(d.builtUpArea);
-      if (d.areaUnit) setAreaUnit(d.areaUnit);
+      if (d.areaUnit && unitConventions(d.areaUnit).length) {
+        setAreaUnit(d.areaUnit);
+        setAreaConvention(unitConventions(d.areaUnit).includes(d.areaConvention) ? d.areaConvention : unitConventions(d.areaUnit)[0]);
+      }
       if (typeof d.bedrooms === 'number') setBedrooms(d.bedrooms);
       if (typeof d.bathrooms === 'number') setBathrooms(d.bathrooms);
       if (d.furnishing) setFurnishing(d.furnishing);
@@ -188,6 +194,7 @@ export function ListingWizard() {
           area,
           builtUpArea,
           areaUnit,
+          areaConvention,
           bedrooms,
           bathrooms,
           furnishing,
@@ -225,6 +232,7 @@ export function ListingWizard() {
     area,
     builtUpArea,
     areaUnit,
+    areaConvention,
     bedrooms,
     bathrooms,
     furnishing,
@@ -387,7 +395,8 @@ export function ListingWizard() {
     otherCharges: otherCharge,
   });
 
-  const pricePerSqFt = calculatePricePerSqFt({ price, area, unit: areaUnit });
+  const pricePerSqFt = calculatePricePerSqFt({ price, area, unit: areaUnit, convention: areaConvention });
+  const normalizedArea = convertArea(area, areaUnit, 'sq_m', areaConvention);
 
   async function submitListing(status: 'draft' | 'pending_review') {
     setErrorMessage('');
@@ -442,7 +451,7 @@ export function ListingWizard() {
           area_unit: areaUnit,
           furnishing_status: isLand ? 'unfurnished' : furnishing,
           measurement_type: isLand ? 'land' : 'carpet',
-          regional_convention: areaUnit === 'marla' ? 'marla_272_25' : 'standard',
+          regional_convention: areaConvention,
           amenities: combinedAmenities,
           utilities,
         },
@@ -634,17 +643,15 @@ export function ListingWizard() {
                     onChange={(e) => setBuiltUpArea(Number(e.target.value) || 0)}
                   />
                 )}
-                <Select
-                  label="Area Unit"
-                  value={areaUnit}
-                  onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
-                >
-                  <option value="sq_ft">Square Feet (sq.ft)</option>
-                  <option value="sq_yard">Square Yards (Gaj)</option>
-                  <option value="guntha">Guntha (MH/KA)</option>
-                  <option value="acre">Acre</option>
-                  <option value="marla">Marla (PB/HR)</option>
-                </Select>
+                <AreaUnitFields unit={areaUnit} convention={areaConvention} onChange={(unit, convention) => {
+                  setAreaUnit(unit);
+                  setAreaConvention(convention);
+                }} />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                {normalizedArea > 0 && <p>Normalized area {formatArea(normalizedArea, 'sq_m')}</p>}
+                <Link className="font-semibold text-[var(--action)] underline" href={areaToolsHref(area, areaUnit, areaConvention)}
+                  target="_blank" rel="noopener noreferrer">Open area converter (new tab)</Link>
               </div>
 
               {!isLand && (
@@ -1041,7 +1048,7 @@ export function ListingWizard() {
                 </p>
                 <p className="font-semibold text-[var(--action)]">
                   {isRental ? `₹${formatIndianNumber(monthlyTotal)} / mo total` : formatIndianPrice(price)} •{' '}
-                  {area} {areaUnit.replace('_', ' ')} {!isLand ? `• ${bedrooms} BHK` : ''}
+                  {formatArea(area, areaUnit)} {!isLand ? `• ${bedrooms} BHK` : ''}
                 </p>
                 <p className="text-xs text-[var(--muted)]">
                   Exact street address: {hideExactAddress ? 'Hidden publicly' : 'Visible publicly'} •{' '}

@@ -164,3 +164,11 @@
     }
   }
 }
+
+@media print {
+  body:has(#property-tools) :is(header, footer, nav, .no-print) { display: none !important; }
+  body:has(#property-tools) .page-shell { max-width: none; padding: 0; }
+  #property-tools .ui-card { box-shadow: none; }
+  #property-tools :is(input, select, input[type='range']) { border: 0; }
+  #property-tools input[type='range'] { display: none; }
+}

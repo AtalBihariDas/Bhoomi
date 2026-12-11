@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import { AreaUnit } from '@/types';
+import { AREA_UNITS } from '@/features/calculators/area';
 
 /**
  * Formats a monetary number into Indian Rupee representation (Crores / Lakhs / Thousands)
@@ -97,15 +98,8 @@ export function isValidIndianMobile(input: string): boolean {
 export { convertArea } from '@/features/calculators/area';
 
 export function formatArea(amount: number, unit: AreaUnit = 'sq_ft'): string {
-  const unitLabels: Record<AreaUnit, string> = {
-    sq_ft: 'sq.ft',
-    sq_yard: 'sq.yd (Gaj)',
-    guntha: 'Guntha',
-    acre: 'Acres',
-    marla: 'Marla',
-  };
-
-  return `${formatIndianNumber(amount)} ${unitLabels[unit] || 'sq.ft'}`;
+  const shorthand: Partial<Record<AreaUnit, string>> = { sq_ft: 'sq.ft', sq_m: 'm²', sq_yard: 'sq.yd (Gaj)' };
+  return `${new Intl.NumberFormat('en-IN', { maximumSignificantDigits: 12 }).format(amount)} ${shorthand[unit] || AREA_UNITS[unit] || 'sq.ft'}`;
 }
 
 /**

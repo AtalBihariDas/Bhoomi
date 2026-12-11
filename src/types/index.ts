@@ -1,3 +1,6 @@
+import type { AreaConvention, AreaUnit } from '@/features/calculators/area';
+export type { AreaConvention, AreaUnit } from '@/features/calculators/area';
+
 // ==============================================================================
 // BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
 // TypeScript Type Definitions
@@ -36,7 +39,6 @@ export type ListingStatus =
 export type FurnishingStatus = 'unfurnished' | 'semi_furnished' | 'fully_furnished';
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 export type InquiryStatus = 'new' | 'viewed' | 'contacted' | 'scheduled' | 'closed' | 'spam';
-export type AreaUnit = 'sq_ft' | 'sq_yard' | 'guntha' | 'acre' | 'marla';
 
 export interface UserProfile {
   id: string;
@@ -121,7 +123,7 @@ export interface PropertyAttributes {
   balconies?: number;
   carpet_area: number;
   measurement_type?: 'carpet' | 'built_up' | 'super_built_up' | 'land';
-  regional_convention?: 'standard' | 'marla_225' | 'marla_272_25';
+  regional_convention?: AreaConvention;
   normalized_area_sqm?: number;
   super_built_up_area?: number;
   area_unit: AreaUnit;
@@ -247,6 +249,7 @@ export interface SearchFilterState {
   category?: PropertyCategory | 'all';
   min_price?: number;
   max_price?: number;
+  max_monthly_rent?: number;
   min_area?: number;
   max_area?: number;
   max_deposit?: number;

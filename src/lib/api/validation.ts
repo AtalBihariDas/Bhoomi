@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AREA_CONVENTIONS, AREA_CONVENTION_OPTIONS, AREA_UNIT_OPTIONS, sqFtFactor } from '@/features/calculators/area';
 
 export const id = z.uuid();
 export const message = z.string().trim().min(1).max(4000);
@@ -36,14 +37,16 @@ export const listingInput = z.object({
   attributes: z.object({
     bedrooms: count.optional(), bathrooms: count.optional(), balconies: count.optional(),
     carpet_area: z.number().positive().max(99999999), super_built_up_area: z.number().min(0).max(99999999).optional(),
-    area_unit: z.enum(['sq_ft','sq_yard','guntha','acre','marla']), furnishing_status: furnishing.optional(),
+    area_unit: z.enum(AREA_UNIT_OPTIONS), furnishing_status: furnishing.optional(),
     floor_number: z.number().int().min(-10).max(250).optional(), total_floors: count.optional(),
     facing: text(20).optional(), age_of_property: text(50).optional(), rera_id: text(80).optional(),
     amenities: z.array(text(80)).max(40).optional(),
     utilities: z.array(text(80)).max(40).optional(),
     measurement_type: z.enum(['carpet','built_up','super_built_up','land']).optional(),
-    regional_convention: z.enum(['standard','marla_225','marla_272_25']).optional(),
-  }),
+    regional_convention: z.enum(AREA_CONVENTION_OPTIONS).optional(),
+  }).refine(({ area_unit, regional_convention = 'standard' }) => Boolean(sqFtFactor(area_unit, regional_convention))
+    && (regional_convention === 'standard' || area_unit in AREA_CONVENTIONS[regional_convention].factors),
+    { path: ['regional_convention'], message: 'Choose a convention for the selected area unit.' }),
   media: z.array(z.union([
     z.object({ storage_path: z.string().regex(/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|webp)$/), caption: text(160).optional() }),
     z.object({ url: imageUrl, caption: text(160).optional() }),
@@ -59,6 +62,7 @@ export const searchInput = z.object({
   type: transaction.optional(), category: category.optional(),
   minPrice: z.coerce.number().min(0).max(9999999999).optional(), maxPrice: z.coerce.number().min(0).max(9999999999).optional(),
   minArea: z.coerce.number().min(0).max(99999999).optional(), maxArea: z.coerce.number().min(0).max(99999999).optional(),
+  maxMonthlyRent: z.coerce.number().min(0).max(9999999999).optional(),
   maxDeposit: z.coerce.number().min(0).max(9999999999).optional(),
   bedrooms: csv(z.coerce.number<string>().int().min(1).max(250)).optional(),
   bathrooms: csv(z.coerce.number<string>().int().min(1).max(250)).optional(),
