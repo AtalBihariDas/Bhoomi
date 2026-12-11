@@ -5,6 +5,7 @@
 
 -- Enable PostGIS extension if available
 CREATE EXTENSION IF NOT EXISTS postgis;
+SET LOCAL search_path TO public, extensions;
 
 -- Add geography column to property_locations for spatial queries
 DO $$ BEGIN

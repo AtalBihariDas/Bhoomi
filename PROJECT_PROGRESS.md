@@ -115,3 +115,12 @@ The replaced simulation tests were removed. Validation tests and SQL integration
 The private Cloud preview was switched from Phase 2 to the Phase 3 production build. The public shell and configuration error were verified. The user confirmed there is no Supabase project yet, so hosted migrations, Google authentication, and live application acceptance remain pending. The README documents separate local and hosted callback configuration and the two-account acceptance flow.
 
 Phase 2 had 30 Vitest cases. Phase 3 removed 15 tests tied to the simulated repository and OTP service and added 10 validation and OAuth return-path cases, leaving 25 Vitest tests. The separate SQL suite now explicitly covers the old city, transaction type, price and spatial filters, moderator approval, owner isolation, immutable version snapshots, and role/suspension boundaries. The fake-OTP delivery and cooldown cases were retired with the feature. The expanded integration suite and 25 Vitest tests passed locally. Phase 4 has not started.
+
+### Hosted Supabase migration & connectivity checkpoint
+
+- Created local `.env.local` (ignored by Git) targeting `https://izxsxuravprkzofvsobd.supabase.co` and `BHOOMI_APP_URL=http://localhost:3000`.
+- Linked Supabase CLI (`3.6.0`) to `izxsxuravprkzofvsobd` (`ap-northeast-2`, Postgres 17).
+- Added `SET LOCAL search_path TO public, extensions;` to `001_initial_schema.sql` and `002_postgis_and_spatial.sql` so `uuid-ossp` and `postgis` resolve on hosted Supabase where extensions live in the `extensions` schema.
+- Applied all nine migrations (`001`–`009`, with `004` as a no-op and `supabase/legacy/` excluded) via `supabase db push --remote --yes`; `supabase migration list --remote` confirmed `001`–`009` applied remotely.
+- Verified hosted schema (`spatial_ref_sys` active, all application tables at `0` rows / no demo seed data), anonymous RLS isolation (`401` on protected tables and `bhoomi_profile`), `bhoomi_search` RPC (`200`, `{"data":[],"total":0}`), and local `next dev --webpack` connectivity at `http://localhost:3000` (`/` and `/api/properties` returning `200`).
+- Pending: Google OAuth setup in Google Cloud Console & Supabase provider/URL settings, followed by two-account hosted acceptance testing.
