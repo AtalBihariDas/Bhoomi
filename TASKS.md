@@ -6,8 +6,9 @@
 - [x] Organize existing feature modules and consolidate duplicated UI and map code.
 - [x] Introduce the light design system and redesign the existing routes.
 - [x] Add shared responsive navigation, controls, drawers, dialogs, and status feedback.
-- [ ] Replace demo sign-in and caller-controlled authorization with server-verified identity.
-- [ ] Integrate real Supabase persistence, verified migrations and Storage policies.
+- [x] Replace demo sign-in and caller-controlled authorization with server-verified Supabase identity.
+- [x] Integrate Supabase persistence, migration tests and Storage policies.
+- [ ] Run live Google OAuth and hosted Storage acceptance checks after project configuration.
 - [ ] Implement same-account customer/lister modes and the customer dashboard.
 - [ ] Migrate maps to a free option and implement standalone calculators.
 - [ ] Complete reactive favourites, comparison, messaging and notifications.

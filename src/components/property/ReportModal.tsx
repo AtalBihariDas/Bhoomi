@@ -7,7 +7,6 @@
 
 import React, { useState } from 'react';
 import { Property } from '@/types';
-import { useAuth } from '@/lib/auth/context';
 import { Dialog } from '@/components/ui/Dialog';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 
@@ -18,7 +17,6 @@ interface ReportModalProps {
 }
 
 export function ReportModal({ property, isOpen, onClose }: ReportModalProps) {
-  const { user } = useAuth();
   const [reason, setReason] = useState('Price Discrepancy / Fake Price');
   const [details, setDetails] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -47,7 +45,7 @@ export function ReportModal({ property, isOpen, onClose }: ReportModalProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           property_id: property.id,
-          reporter_id: user?.id,
+
           reason,
           details,
         }),

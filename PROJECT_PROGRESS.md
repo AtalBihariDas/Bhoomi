@@ -88,3 +88,24 @@ The existing prototype still uses demo identities and in-memory data. Google Map
 - Chromium checked all existing UI routes on the production build at 320×720, 390×844, 768×1024, 844×390, 1440×900, and 3840×2160. It exercised all eight wizard steps, pagination, keyboard dismissal and focus restoration, the map fallback, adaptive listing grids, and the populated admin table. Test fixtures populated otherwise empty property views. No document-level horizontal overflow was observed.
 - A narrow-screen axe smoke scan of seven top-level routes reported zero violations from the enabled WCAG 2.0 A/AA and 2.1 AA rules. Live Google Maps and external authentication were outside this verification.
 - The default hosted prototype gate returned 503 for home, property search and the admin users API. No credentials, dependencies or database changes were introduced.
+
+## Phase 3 — Supabase persistence and Google authentication
+
+Branched from the merged Phase 2 main at `27c8898`. Kept the Phase 2 design and Next.js API routes. Removed simulated accounts, insecure caller-supplied identities, fake phone OTP, and the process-global repositories.
+
+- Server-only Supabase SSR client, Google PKCE callback, HTTP-only cookies, server-verified profiles, logout, protected pages, optional allowlist with a Before User Created hook, and private optional contact settings.
+- Reused and secured the existing property, attributes, locations and profile tables. Renamed existing media and audit tables to `property_images` and `admin_audit_logs`. Added expiry, rental frequency, area conventions, and normalized square metres. Created saved searches, conversations, messages, visit requests, notifications, property views, listing status history, and the registration allowlist. Favorites and reports reuse existing tables.
+- Public database RPCs project published, unexpired listing data with rounded coordinates. Protected writes derive identity from the verified session and database `auth.uid()`. Administration, listing history, saved data, conversations and Storage use restricted grants and Row Level Security. Administration and ownership checks run in the database as well as in Next.js where applicable.
+- Added persistent listing creation, editing, moderation, normalized conversation messaging and visit requests, favorites, reports, notifications, private photo uploads, saved-search APIs, and PostGIS duplicate queries. Sensitive writes use database-backed per-account rate limits. The upload API re-encodes photos as WebP without EXIF metadata.
+- Added Supabase SSR and Zod (MIT), and declared Sharp (Apache-2.0), already used by Next.js, for image sanitation. Supabase Free listed 500 MB database, 1 GB file storage, and 50,000 monthly active users when checked. Google sign-in requires OAuth setup. The existing optional Maps integration can be left disabled.
+- Preserved the prototype seed as a historical reference outside the migration directory. Added a development-only, non-public draft seed and database integration tests. No remote migration was applied.
+
+### Verification
+
+Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm audit`. See README.md for Supabase setup, OAuth, admin promotion, and optional configuration.
+
+The replaced simulation tests were removed. Validation tests and SQL integration coverage check the replacement behavior. Local SQL verification used PostgreSQL via PGlite with PostGIS and local Auth/Storage schema stand-ins. No hosted Supabase credentials were provided. Genuine registration, Google login, logout, browser session restoration, and full Storage transfer on the hosted stack require the documented configuration and manual checks.
+
+- A clean dependency install, TypeScript, 25 Vitest tests, production build, and npm audit passed. ESLint completed with 0 errors and 75 warnings. npm audit found 0 known vulnerabilities.
+- PostgreSQL/PostGIS tests applied all nine migrations and verified profile creation, publication and privacy, role isolation, listing edits and history, participant-only messages and visits, favorites, reports, upload reservations, image isolation, PostGIS duplicate lookup, and allowlist behavior. A committed draft survived reopening the database on disk.
+- The production build served the public shell without credentials, redirected all protected pages, returned a configuration error for unavailable data, rejected cross-origin OAuth initiation, and confirmed the OTP route was removed.

@@ -1,68 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { PropertyRepository } from '@/lib/data/repository';
+import { z } from 'zod';
+import { NextResponse } from 'next/server';
+import { found, readJson, route, rpc, success } from '@/lib/api/http';
+import { id } from '@/lib/api/validation';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const property = PropertyRepository.getById(id);
+type Context = { params: Promise<{ id: string }> };
+export const GET = route(async (request: Request, context: Context) => {
+  const listing_key = z.string().min(1).max(160).parse((await context.params).id);
+  const include_history = new URL(request.url).searchParams.get('includeVersions') === 'true';
+  const result = found(await rpc('bhoomi_listing_detail', { listing_key, include_history }, 'public'));
+  return NextResponse.json({ success: true, ...result }, { headers: { 'Cache-Control': 'private, no-store' } });
+});
 
-    if (!property) {
-      return NextResponse.json({ success: false, error: 'Property not found' }, { status: 404 });
-    }
-
-    const { searchParams } = new URL(request.url);
-    const includeVersions = searchParams.get('includeVersions') === 'true';
-
-    let versions = undefined;
-    if (includeVersions) {
-      versions = PropertyRepository.getVersions(property.id);
-    }
-
-    return NextResponse.json({
-      success: true,
-      data: property,
-      versions,
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
-
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const body = await request.json();
-    const actorId = request.headers.get('x-user-id') || body.actor_id;
-
-    if (!actorId) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: Missing actor id' },
-        { status: 401 }
-      );
-    }
-
-    const reason = body.change_reason || 'Property details updated';
-    delete body.actor_id;
-    delete body.change_reason;
-
-    const updated = PropertyRepository.update(id, body, actorId, reason);
-
-    if (!updated) {
-      return NextResponse.json({ success: false, error: 'Property not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      success: true,
-      data: updated,
-      message: 'Property updated and historical snapshot preserved.',
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+export const PATCH = route(async (request: Request, context: Context) => {
+  const listing_id = id.parse((await context.params).id);
+  const body = await readJson(request, z.union([
+    z.object({ status: z.enum(['pending_review','published','paused','sold','rented']) }).strict(),
+    z.object({ title:z.string().trim().min(1).max(160), description:z.string().trim().min(1).max(6000),price:z.number().min(0).max(9999999999) }),
+  ]));
+  return success(found('status' in body
+    ? await rpc('bhoomi_change_status', { listing_id, next_status: body.status })
+    : await rpc('bhoomi_edit_listing', { listing_id, new_title:body.title,new_description:body.description,new_price:body.price })));
+});

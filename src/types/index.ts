@@ -43,7 +43,6 @@ export interface UserProfile {
   email: string;
   full_name: string;
   phone?: string;
-  phone_verified: boolean;
   avatar_url?: string;
   role: UserRole;
   seller_type: SellerType;
@@ -121,6 +120,9 @@ export interface PropertyAttributes {
   bathrooms?: number;
   balconies?: number;
   carpet_area: number;
+  measurement_type?: 'carpet' | 'built_up' | 'super_built_up' | 'land';
+  regional_convention?: 'standard' | 'marla_225' | 'marla_272_25';
+  normalized_area_sqm?: number;
   super_built_up_area?: number;
   area_unit: AreaUnit;
   furnishing_status: FurnishingStatus;
@@ -147,13 +149,16 @@ export interface PropertyMedia {
 
 export interface Property {
   id: string;
-  lister_id: string;
+  lister_id?: string;
   project_id?: string;
   title: string;
   slug: string;
   description: string;
   transaction_type: TransactionType;
   property_category: PropertyCategory;
+  subtype?: string;
+  rental_frequency?: 'day' | 'week' | 'month' | 'year';
+  expires_at?: string;
   seller_type: SellerType;
   price: number;
   currency: string;
@@ -194,7 +199,8 @@ export interface Inquiry {
   property_id: string;
   sender_id?: string;
   sender_name: string;
-  sender_email: string;
+  sender_email?: string;
+  conversation_id?: string;
   sender_phone: string;
   message: string;
   scheduled_date?: string;

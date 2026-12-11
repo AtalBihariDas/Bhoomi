@@ -1,39 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { PropertyRepository } from '@/lib/data/repository';
+import { z } from 'zod';
+import { found, readJson, route, rpc, success } from '@/lib/api/http';
+import { id } from '@/lib/api/validation';
 
-export async function GET() {
-  try {
-    const queue = PropertyRepository.getPendingReview();
-    return NextResponse.json({
-      success: true,
-      data: queue,
-      total: queue.length,
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
-
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { propertyId, reviewerId, decision, notes } = body;
-
-    if (!propertyId || !reviewerId || !decision) {
-      return NextResponse.json(
-        { success: false, error: 'propertyId, reviewerId, and decision (published, rejected, changes_requested) are required.' },
-        { status: 400 }
-      );
-    }
-
-    const updated = PropertyRepository.moderate(propertyId, reviewerId, decision, notes || '');
-
-    return NextResponse.json({
-      success: true,
-      data: updated,
-      message: `Listing moderation status updated to: ${decision}`,
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-  }
-}
+export const GET = route(async () => success(await rpc('bhoomi_managed_listings',{ queue:true },'staff')));
+export const POST = route(async (request: Request) => {
+  const body = await readJson(request,z.object({ propertyId:id, decision:z.enum(['published','rejected','changes_requested']), notes:z.string().max(2000).optional() }));
+  return success(found(await rpc('bhoomi_change_status',{ listing_id:body.propertyId,next_status:body.decision,notes:body.notes ?? '',moderation:true },'staff')));
+});

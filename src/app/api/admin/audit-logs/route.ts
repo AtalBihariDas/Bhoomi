@@ -1,15 +1,3 @@
-import { NextResponse } from 'next/server';
-import { AuditRepository } from '@/lib/data/repository';
+import { route, rpc, success } from '@/lib/api/http';
 
-export async function GET() {
-  try {
-    const logs = AuditRepository.getAll();
-    return NextResponse.json({
-      success: true,
-      data: logs,
-      total: logs.length,
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
+export const GET = route(async () => success(await rpc('bhoomi_admin_data',{ dataset:'audit' },'staff')));

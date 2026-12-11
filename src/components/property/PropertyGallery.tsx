@@ -37,7 +37,7 @@ export function PropertyGallery({ media, title }: PropertyGalleryProps) {
       {/* Main Image Display */}
       <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full rounded-2xl overflow-hidden shadow-md group bg-[var(--powder)]">
         <Image
-          src={activeImage.url}
+          src={activeImage.url} unoptimized={activeImage.url.startsWith('/api/property-images/')}
           alt={activeImage.caption || title}
           fill
           priority
@@ -96,7 +96,7 @@ export function PropertyGallery({ media, title }: PropertyGalleryProps) {
                 selectedIndex === idx ? 'border-brand-700 ring-2 ring-brand-700/20' : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
-              <Image src={img.url} alt={img.caption || `Photo ${idx + 1}`} fill className="object-cover" />
+              <Image src={img.url} unoptimized={img.url.startsWith('/api/property-images/')} alt={img.caption || `Photo ${idx + 1}`} fill className="object-cover" />
             </button>
           ))}
         </div>
@@ -107,7 +107,7 @@ export function PropertyGallery({ media, title }: PropertyGalleryProps) {
         <Dialog title="Property photo" variant="dialog" className="max-w-5xl pt-14" onClose={() => setIsLightboxOpen(false)}>
           <div className="relative max-h-[72dvh] w-full aspect-[16/10]">
             <Image
-              src={activeImage.url}
+              src={activeImage.url} unoptimized={activeImage.url.startsWith('/api/property-images/')}
               alt={activeImage.caption || title}
               fill
               className="object-contain"

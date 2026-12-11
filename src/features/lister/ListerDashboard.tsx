@@ -5,6 +5,7 @@
 // Lister Dashboard: Listings, Version History, Leads & Phone Verification
 // ==============================================================================
 
+import { EditListing } from './EditListing';
 import { Segmented, Status } from '@/components/ui/primitives';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -38,6 +39,7 @@ import {
 
 export default function ListerDashboard() {
   const { user } = useAuth();
+  const [editing,setEditing] = useState<Property | null>(null);
   const [activeTab, setActiveTab] = useState<'listings' | 'inquiries' | 'versions' | 'verification'>('listings');
   const [statusFilter, setStatusFilter] = useState<ListingStatus | 'all'>('all');
 
@@ -54,16 +56,14 @@ export default function ListerDashboard() {
 
       try {
         // Fetch properties
-        const propRes = await fetch(`/api/properties?sellerType=owner,agent,builder&limit=100`);
+        const propRes = await fetch('/api/properties/mine');
         const propData = await propRes.json();
         if (propData.success) {
-          // Filter to listings belonging to active user or all for owner persona
-          const mine = propData.data.filter((p: Property) => p.lister_id === user.id);
-          setMyProperties(mine.length > 0 ? mine : propData.data.slice(0, 3));
+          setMyProperties(propData.data);
         }
 
         // Fetch Inquiries
-        const inqRes = await fetch(`/api/inquiries?listerId=${user.id}`);
+        const inqRes = await fetch('/api/inquiries');
         const inqData = await inqRes.json();
         if (inqData.success) {
           setInquiries(inqData.data);
@@ -101,7 +101,6 @@ export default function ListerDashboard() {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': user.id,
         },
         body: JSON.stringify({
           status: newStatus,
@@ -127,6 +126,10 @@ export default function ListerDashboard() {
 
   return (
     <div className="page-shell py-8 space-y-8">
+      {editing && <EditListing property={editing} onClose={() => setEditing(null)} onSaved={(updated) => {
+        setMyProperties((items) => items.map((item) => item.id === updated.id ? updated : item));
+        setEditing(null);
+      }} />}
       {/* 1. DASHBOARD PROFILE BANNER */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
@@ -145,16 +148,7 @@ export default function ListerDashboard() {
               <span>•</span>
               <span>{user?.phone || 'No phone added'}</span>
               <span>•</span>
-              {user?.phone_verified ? (
-                <span className="text-emerald-700 font-bold flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Verified Phone
-                </span>
-              ) : (
-                <Link href="/auth/verify-phone" className="text-amber-700 font-bold underline">
-                  Verify Phone Now
-                </Link>
-              )}
+              <Link href="/account" className="text-brand-800 underline">Account settings</Link>
             </div>
           </div>
         </div>
@@ -176,7 +170,7 @@ export default function ListerDashboard() {
           { value: 'listings', label: 'Listings', icon: <Building2 size={17} aria-hidden="true" /> },
           { value: 'inquiries', label: 'Inquiries', icon: <Inbox size={17} aria-hidden="true" /> },
           { value: 'versions', label: 'Version history', icon: <History size={17} aria-hidden="true" /> },
-          { value: 'verification', label: 'Verification', icon: <ShieldCheck size={17} aria-hidden="true" /> },
+          { value: 'verification', label: 'Contact', icon: <ShieldCheck size={17} aria-hidden="true" /> },
         ]}
         value={activeTab}
         onChange={setActiveTab}
@@ -233,7 +227,7 @@ export default function ListerDashboard() {
                   <div className="flex w-full min-w-0 items-center gap-3 md:w-auto">
                     <div className="relative w-16 sm:w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-stone-100">
                       <img
-                        src={prop.media?.[0]?.url || 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=400'}
+                        src={prop.media?.[0]?.url || '/images/home-exterior.jpg'}
                         alt={prop.title}
                         className="w-full h-full object-cover"
                       />
@@ -280,6 +274,12 @@ export default function ListerDashboard() {
                       History
                     </button>
 
+                    {!['sold','rented','archived'].includes(prop.status) && (
+                      <button type="button" className="ui-button ui-button-secondary" onClick={() => setEditing(prop)}>Edit</button>
+                    )}
+                    {['draft','changes_requested','rejected'].includes(prop.status) && (
+                      <button type="button" className="ui-button ui-button-primary" onClick={() => handleUpdateStatus(prop.id, 'pending_review')}>Submit for review</button>
+                    )}
                     {prop.status === 'published' ? (
                       <button
                         onClick={() => handleUpdateStatus(prop.id, 'paused')}
@@ -350,17 +350,9 @@ export default function ListerDashboard() {
 
                   <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
                     <div className="flex items-center gap-4 text-stone-600">
-                      <a
-                        href={`tel:${inq.sender_phone}`}
-                        className="flex items-center gap-1 font-bold text-brand-800 hover:underline"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>{inq.sender_phone}</span>
-                      </a>
-                      <span className="flex items-center gap-1 text-stone-500">
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>{inq.sender_email}</span>
-                      </span>
+                      {inq.sender_phone && <a href={`tel:${inq.sender_phone}`} className="text-brand-800 underline">
+                        {inq.sender_phone}
+                      </a>}
                       {inq.scheduled_date && (
                         <span className="flex items-center gap-1 text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-md">
                           <Calendar className="w-3.5 h-3.5" />
@@ -369,14 +361,7 @@ export default function ListerDashboard() {
                       )}
                     </div>
 
-                    <a
-                      href={`https://wa.me/${inq.sender_phone.replace(/[^0-9]/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1"
-                    >
-                      <span>Reply on WhatsApp</span>
-                    </a>
+                    {inq.conversation_id && <Link className="ui-button ui-button-secondary" href={`/inbox?thread=${inq.conversation_id}`}>Reply in Bhoomi</Link>}
                   </div>
                 </div>
               ))}
@@ -439,48 +424,11 @@ export default function ListerDashboard() {
         </div>
       )}
 
-      {/* 6. TAB 4: IDENTITY & PHONE VERIFICATION */}
       {activeTab === 'verification' && (
-        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm max-w-2xl space-y-6">
-          <div>
-            <h2 className="text-lg font-semibold text-stone-900">Lister Identity &amp; Phone Verification</h2>
-            <p className="text-xs text-stone-500 mt-1">
-              Bhoomi enforces verified phone control to eliminate fraudulent broker spam and phantom inventory.
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl bg-stone-50 border border-stone-200 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-stone-700">Phone Number:</span>
-                <div className="text-base font-semibold text-stone-900 font-mono">
-                  {user?.phone || 'Not added yet'}
-                </div>
-              </div>
-              {user?.phone_verified ? (
-                <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 font-bold text-xs px-3 py-1.5 rounded-full">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                  Verified
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 font-bold text-xs px-3 py-1.5 rounded-full">
-                  <AlertCircle className="w-4 h-4 text-amber-700" />
-                  Pending OTP
-                </span>
-              )}
-            </div>
-
-            {!user?.phone_verified && (
-              <div className="pt-2 border-t border-stone-200">
-                <Link
-                  href="/auth/verify-phone"
-                  className="inline-block px-5 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-sm"
-                >
-                  Complete 6-Digit OTP Verification &rarr;
-                </Link>
-              </div>
-            )}
-          </div>
+        <div className="ui-card max-w-2xl space-y-4 p-6">
+          <h2 className="text-lg font-semibold">Contact information</h2>
+          <p>Your phone number is optional and private.</p>
+          <Link href="/account" className="ui-button ui-button-secondary">Edit contact information</Link>
         </div>
       )}
     </div>

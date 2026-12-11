@@ -8,6 +8,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useAuth } from '@/lib/auth/context';
+import { useRouter } from 'next/navigation';
 import { Status } from '@/components/ui/primitives';
 import { Property } from '@/types';
 import {
@@ -40,7 +42,27 @@ export function PropertyCard({
   onHover,
   onClick,
 }: PropertyCardProps) {
-  const [isFavorited, setIsFavorited] = useState(false);
+  const { user, favoriteIds, toggleFavorite } = useAuth();
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [favoriteError, setFavoriteError] = useState('');
+  const isFavorited = favoriteIds.includes(property.id);
+
+  async function saveFavorite() {
+    if (!user) {
+      router.push('/auth/login?next=' + encodeURIComponent(location.pathname + location.search));
+      return;
+    }
+    setSaving(true);
+    setFavoriteError('');
+    try {
+      await toggleFavorite(property.id,!isFavorited);
+    } catch (error) {
+      setFavoriteError(error instanceof Error ? error.message : 'Could not save property.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const coverImage =
     property.media?.find((m) => m.is_cover)?.url ||
@@ -53,13 +75,6 @@ export function PropertyCard({
   const pricePerSqFt = property.attributes?.carpet_area
     ? formatPricePerSqFt(property.price, property.attributes.carpet_area)
     : '';
-
-  const whatsappMessage = encodeURIComponent(
-    `Hello, I am interested in your property on Bhoomi: "${property.title}" in ${property.location?.locality}, ${property.location?.city} priced at ${priceDisplay}. Please share more details.`
-  );
-  const whatsappUrl = property.lister?.phone
-    ? `https://wa.me/${property.lister.phone.replace(/[^0-9]/g, '')}?text=${whatsappMessage}`
-    : `https://wa.me/?text=${whatsappMessage}`;
 
   return (
     <div
@@ -75,6 +90,7 @@ export function PropertyCard({
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-stone-100">
         <Image
           src={coverImage}
+          unoptimized={coverImage.startsWith('/api/property-images/')}
           alt={property.title}
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -87,11 +103,9 @@ export function PropertyCard({
 
         {/* Favorite Button */}
         <button
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setIsFavorited(!isFavorited);
-          }}
+          type="button"
+          disabled={saving}
+          onClick={() => void saveFavorite()}
           className={`absolute top-3 right-3 grid min-h-11 min-w-11 place-items-center rounded-xl backdrop-blur-md transition z-10 ${
             isFavorited
               ? 'bg-rose-50 text-rose-600'
@@ -107,6 +121,7 @@ export function PropertyCard({
 
       {/* 2. Property Content */}
       <div className="flex flex-1 flex-col justify-between p-4">
+        {favoriteError && <p role="alert" className="text-xs text-rose-800">{favoriteError}</p>}
         <div>
           <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p className="text-xl font-semibold tracking-tight text-[var(--heading)]">{priceDisplay}</p>
@@ -165,16 +180,6 @@ export function PropertyCard({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="ui-button ui-button-secondary !px-3"
-              aria-label="Chat on WhatsApp"
-            >
-              <MessageCircle className="w-4 h-4" />
-            </a>
 
             <Link
               href={`/properties/${property.id}`}

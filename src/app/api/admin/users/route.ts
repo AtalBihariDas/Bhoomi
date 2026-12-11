@@ -1,46 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { UserRepository } from '@/lib/data/repository';
+import { z } from 'zod';
+import { found, readJson, route, rpc, success } from '@/lib/api/http';
+import { id } from '@/lib/api/validation';
 
-export async function GET() {
-  try {
-    const users = UserRepository.getAll();
-    return NextResponse.json({
-      success: true,
-      data: users,
-      total: users.length,
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
-
-export async function PATCH(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { userId, role, isSuspended, suspensionReason, actorId } = body;
-
-    if (!userId || !actorId) {
-      return NextResponse.json(
-        { success: false, error: 'userId and actorId are required.' },
-        { status: 400 }
-      );
-    }
-
-    let updated = null;
-    if (role) {
-      updated = UserRepository.updateRole(userId, role, actorId);
-    }
-
-    if (isSuspended !== undefined) {
-      updated = UserRepository.toggleSuspension(userId, isSuspended, suspensionReason || '', actorId);
-    }
-
-    return NextResponse.json({
-      success: true,
-      data: updated,
-      message: 'User account updated successfully.',
-    });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 403 });
-  }
-}
+export const GET = route(async () => success(await rpc('bhoomi_admin_data',{ dataset:'users' },'staff')));
+export const PATCH = route(async (request: Request) => {
+  const body = await readJson(request,z.object({ userId:id, isSuspended:z.boolean(), suspensionReason:z.string().max(2000).optional() }));
+  return success(found(await rpc('bhoomi_suspend',{ target_id:body.userId, suspended:body.isSuspended, reason_text:body.suspensionReason ?? '' },'admin')));
+});
