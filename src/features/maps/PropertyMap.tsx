@@ -165,13 +165,13 @@ export function PropertyMap({
 
       // Custom Google Maps SVG Price Pin Marker
       const isHighlighted = prop.id === highlightedPropertyId;
-      const bgColor = isHighlighted ? '#0D5C46' : '#173F35';
+      const bgColor = isHighlighted ? '#C6DDD4' : '#FFFFFF';
 
       const svgPin = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
         <svg xmlns="http://www.w3.org/2000/svg" width="90" height="34" viewBox="0 0 90 34">
           <rect x="2" y="2" width="86" height="26" rx="13" fill="${bgColor}" stroke="#FFFFFF" stroke-width="2.5" />
           <polygon points="45,34 40,28 50,28" fill="${bgColor}" />
-          <text x="45" y="19" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${priceText}</text>
+          <text x="45" y="19" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-size="11" font-weight="bold" fill="#244C42" text-anchor="middle">${priceText}</text>
         </svg>
       `)}`;
 
@@ -212,7 +212,7 @@ export function PropertyMap({
   return (
     <div className={`relative ${className} rounded-2xl overflow-hidden border border-stone-200 shadow-inner bg-stone-100`}>
       {/* Google Maps Container */}
-      <div ref={mapContainerRef} className="w-full h-full min-h-[440px]" />
+      <div ref={mapContainerRef} className="w-full h-full min-h-72" />
 
       {/* Floating Status Pill */}
       <div className="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-stone-200 text-xs font-bold text-stone-800 shadow-md flex items-center gap-1.5">
@@ -222,8 +222,8 @@ export function PropertyMap({
 
       {/* API Key Missing Notification & Setup Helper */}
       {loadError === 'API_KEY_MISSING' && (
-        <div className="absolute inset-0 z-20 bg-stone-900/85 backdrop-blur-md text-white flex items-center justify-center p-6 text-center">
-          <div className="max-w-md bg-white text-stone-900 p-6 rounded-3xl shadow-2xl space-y-4 border border-stone-200">
+        <div className="absolute inset-0 z-20 grid place-items-center overflow-auto bg-[var(--sage)] p-3 text-center text-[var(--heading)] sm:p-6">
+          <div className="max-w-md bg-white text-stone-900 p-6 rounded-2xl shadow-[var(--shadow)] space-y-4 border border-stone-200">
             <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-800 flex items-center justify-center mx-auto">
               <Key className="w-6 h-6 text-brand-800" />
             </div>
@@ -243,7 +243,7 @@ export function PropertyMap({
 
       {/* Selected Property Popup Card Overlay */}
       {selectedProperty && (
-        <div className="absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-80 z-20 bg-white rounded-2xl border border-stone-200 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-80 z-20 bg-white rounded-2xl border border-stone-200 shadow-[var(--shadow)] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
           <div className="relative aspect-[16/9] w-full bg-stone-100">
             {selectedProperty.media?.[0]?.url ? (
               <Image
@@ -253,18 +253,18 @@ export function PropertyMap({
                 className="object-cover"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-xs text-stone-400">
+              <div className="w-full h-full flex items-center justify-center text-xs text-slate-600">
                 No preview image
               </div>
             )}
             <button
               onClick={() => setSelectedProperty(null)}
-              className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition"
+              className="ui-button ui-button-secondary absolute top-2 right-2 !px-3"
               aria-label="Close preview"
             >
               <X className="w-3.5 h-3.5" />
             </button>
-            <div className="absolute bottom-2 left-2 bg-brand-900/90 text-white font-extrabold text-xs px-2.5 py-0.5 rounded-full">
+            <div className="absolute bottom-2 left-2 bg-white text-[var(--action)] font-extrabold text-xs px-2.5 py-0.5 rounded-full">
               {formatIndianPrice(selectedProperty.price, {
                 perMonth: selectedProperty.transaction_type === 'rent',
               })}
@@ -280,7 +280,7 @@ export function PropertyMap({
             </div>
             <Link
               href={`/properties/${selectedProperty.id}`}
-              className="block w-full py-1.5 text-center text-xs font-bold bg-brand-800 hover:bg-brand-700 text-white rounded-lg transition mt-2"
+              className="block w-full py-1.5 text-center text-xs font-bold bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-lg transition mt-2"
             >
               View Full Details
             </Link>

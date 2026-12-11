@@ -5,6 +5,7 @@
 // Secure Admin & Listing Moderation Panel
 // ==============================================================================
 
+import { Segmented, Toast } from '@/components/ui/primitives';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth/context';
 import { Property, UserProfile, AuditLog, PropertyReport, ListingStatus } from '@/types';
@@ -153,7 +154,7 @@ export default function AdminPage() {
 
   if (!isStaff) {
     return (
-      <div className="max-w-xl mx-auto my-16 p-8 bg-white rounded-3xl border border-rose-200 text-center space-y-4 shadow-xl">
+      <div className="max-w-xl mx-4 sm:mx-auto my-12 p-6 bg-white rounded-2xl border border-rose-200 text-center space-y-4 shadow-[var(--shadow)]">
         <Lock className="w-12 h-12 text-rose-600 mx-auto" />
         <h2 className="text-xl font-bold text-stone-900">Restricted Administration Access</h2>
         <p className="text-xs text-stone-600">
@@ -161,31 +162,31 @@ export default function AdminPage() {
           Only accounts with Moderator or Administrator privileges may access this compliance panel.
         </p>
         <p className="text-xs text-stone-500">
-          Use the <strong>Demo Persona Switcher</strong> in the top header bar to test with Moderator or Admin role.
+          Choose Moderator or Administrator from the demo persona selector in your account menu.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="page-shell py-8 space-y-8">
       {/* 1. ADMIN HEADER */}
-      <div className="bg-stone-900 text-white rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
+      <div className="bg-[var(--mint)] text-[var(--heading)] rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-[var(--shadow)]">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-bold shadow-md">
+          <div className="w-14 h-14 rounded-2xl bg-[var(--powder)] text-[var(--action)] flex items-center justify-center font-bold shadow-md">
             <ShieldAlert className="w-7 h-7" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black">Bhoomi Compliance &amp; Admin Panel</h1>
-            <p className="text-xs text-stone-400 mt-0.5">
-              Signed in as: <strong>{user?.full_name}</strong> ({user?.role?.toUpperCase()}) • Immutable Audit Logging Active
+            <h1 className="text-xl sm:text-2xl font-semibold">Administration</h1>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Signed in as: <strong>{user?.full_name}</strong> ({user?.role?.toUpperCase()})
             </p>
           </div>
         </div>
 
         <button
           onClick={loadData}
-          className="flex items-center gap-1.5 px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-xl text-xs font-bold transition"
+          className="flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-[var(--mint)] text-[var(--heading)] rounded-xl text-xs font-bold transition"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Refresh Queue</span>
@@ -193,12 +194,12 @@ export default function AdminPage() {
       </div>
 
       {/* 2. KPI METRICS CARDS */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
             Pending Moderation
           </span>
-          <div className="text-2xl font-black text-stone-900">{pendingQueue.length}</div>
+          <div className="text-2xl font-semibold text-stone-900">{pendingQueue.length}</div>
           <span className="text-[11px] text-stone-500">Awaiting approval</span>
         </div>
 
@@ -206,7 +207,7 @@ export default function AdminPage() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-brand-700">
             Registered Users
           </span>
-          <div className="text-2xl font-black text-stone-900">{usersList.length}</div>
+          <div className="text-2xl font-semibold text-stone-900">{usersList.length}</div>
           <span className="text-[11px] text-stone-500">Across Indian cities</span>
         </div>
 
@@ -214,7 +215,7 @@ export default function AdminPage() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600">
             Flagged Reports
           </span>
-          <div className="text-2xl font-black text-stone-900">{reportsList.length}</div>
+          <div className="text-2xl font-semibold text-stone-900">{reportsList.length}</div>
           <span className="text-[11px] text-stone-500">Citizen complaints</span>
         </div>
 
@@ -222,51 +223,31 @@ export default function AdminPage() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
             Audit Records
           </span>
-          <div className="text-2xl font-black text-stone-900">{auditLogs.length}</div>
+          <div className="text-2xl font-semibold text-stone-900">{auditLogs.length}</div>
           <span className="text-[11px] text-stone-500">Append-only trail</span>
         </div>
       </div>
 
-      {/* 3. ADMIN TABS */}
-      <div className="flex border-b border-stone-200 gap-2 overflow-x-auto pb-1 text-xs sm:text-sm font-bold">
-        {[
-          { id: 'moderation', label: `Review Queue (${pendingQueue.length})`, icon: ShieldAlert },
-          { id: 'duplicates', label: 'Duplicate Investigator', icon: Search },
-          { id: 'users', label: 'User & Lister Management', icon: Users },
-          { id: 'reports', label: 'Reports Desk', icon: AlertTriangle },
-          { id: 'audit', label: 'Audit Trail', icon: History },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-5 py-3 rounded-t-xl transition whitespace-nowrap border-b-2 ${
-                isActive
-                  ? 'border-purple-600 text-purple-900 bg-white shadow-sm'
-                  : 'border-transparent text-stone-500 hover:text-stone-900'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        label="Administration sections"
+        options={[
+          { value: 'moderation', label: 'Review queue', icon: <ShieldAlert size={17} aria-hidden="true" /> },
+          { value: 'duplicates', label: 'Duplicates', icon: <Search size={17} aria-hidden="true" /> },
+          { value: 'users', label: 'Users', icon: <Users size={17} aria-hidden="true" /> },
+          { value: 'reports', label: 'Reports', icon: <AlertTriangle size={17} aria-hidden="true" /> },
+          { value: 'audit', label: 'Audit trail', icon: <History size={17} aria-hidden="true" /> },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
+
+      {actionSuccess && <Toast onDismiss={() => setActionSuccess('')}>{actionSuccess}</Toast>}
 
       {/* 4. TAB 1: MODERATION REVIEW QUEUE */}
       {activeTab === 'moderation' && (
         <div className="space-y-6">
-          {actionSuccess && (
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              <span>{actionSuccess}</span>
-            </div>
-          )}
-
           {pendingQueue.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-3xl border border-stone-200 space-y-2">
+            <div className="p-12 text-center bg-white rounded-2xl border border-stone-200 space-y-2">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
               <h3 className="font-bold text-stone-900 text-sm">Review Queue is Clear!</h3>
               <p className="text-xs text-stone-500">
@@ -292,7 +273,7 @@ export default function AdminPage() {
                   >
                     <div className="flex items-center justify-between text-xs font-bold text-stone-800 mb-1">
                       <span className="truncate">{item.title}</span>
-                      <span className="text-purple-700 font-black">
+                      <span className="text-purple-700 font-semibold">
                         {formatIndianPrice(item.price)}
                       </span>
                     </div>
@@ -306,12 +287,12 @@ export default function AdminPage() {
 
               {/* Review Inspector Desk */}
               {selectedProperty && (
-                <div className="lg:col-span-7 bg-white rounded-3xl border border-stone-200 p-6 space-y-6 shadow-sm">
+                <div className="lg:col-span-7 bg-white rounded-2xl border border-stone-200 p-6 space-y-6 shadow-sm">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full">
                       Compliance Inspection
                     </span>
-                    <h2 className="text-xl font-black text-stone-900 mt-2">
+                    <h2 className="text-xl font-semibold text-stone-900 mt-2">
                       {selectedProperty.title}
                     </h2>
                     <p className="text-xs text-stone-500 mt-0.5">
@@ -321,26 +302,26 @@ export default function AdminPage() {
 
                   <div className="grid grid-cols-2 gap-4 text-xs bg-stone-50 p-4 rounded-2xl border border-stone-200">
                     <div>
-                      <span className="text-stone-400 block text-[10px]">Asking Price:</span>
+                      <span className="text-slate-600 block text-[10px]">Asking Price:</span>
                       <span className="font-bold text-stone-900">
                         {formatIndianPrice(selectedProperty.price)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-stone-400 block text-[10px]">Location:</span>
+                      <span className="text-slate-600 block text-[10px]">Location:</span>
                       <span className="font-bold text-stone-900">
                         {selectedProperty.location?.locality}, {selectedProperty.location?.city}
                       </span>
                     </div>
                     <div>
-                      <span className="text-stone-400 block text-[10px]">Coordinates:</span>
+                      <span className="text-slate-600 block text-[10px]">Coordinates:</span>
                       <span className="font-mono text-stone-800">
                         {selectedProperty.location?.latitude.toFixed(4)},{' '}
                         {selectedProperty.location?.longitude.toFixed(4)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-stone-400 block text-[10px]">Lister Phone Verified:</span>
+                      <span className="text-slate-600 block text-[10px]">Lister Phone Verified:</span>
                       <span className="font-bold text-emerald-700">
                         {selectedProperty.lister?.phone_verified ? 'Yes (Verified)' : 'Pending'}
                       </span>
@@ -349,10 +330,10 @@ export default function AdminPage() {
 
                   {/* Moderation Notes Input */}
                   <div>
-                    <label className="block text-xs font-bold text-stone-700 mb-1">
+                    <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="admindashboard-moderator-review-notes-decision-justification-immutable-log">
                       Moderator Review Notes / Decision Justification (Immutable Log)
                     </label>
-                    <textarea
+                    <textarea id="admindashboard-moderator-review-notes-decision-justification-immutable-log"
                       rows={3}
                       value={moderationNotes}
                       onChange={(e) => setModerationNotes(e.target.value)}
@@ -366,7 +347,7 @@ export default function AdminPage() {
                     <button
                       onClick={() => handleModerationDecision('published')}
                       disabled={isProcessing}
-                      className="py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                      className="py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Approve &amp; Publish</span>
@@ -375,7 +356,7 @@ export default function AdminPage() {
                     <button
                       onClick={() => handleModerationDecision('changes_requested')}
                       disabled={isProcessing}
-                      className="py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                      className="py-2.5 bg-[var(--sand)] hover:bg-amber-100 text-amber-900 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
                     >
                       <AlertTriangle className="w-4 h-4" />
                       <span>Request Changes</span>
@@ -384,7 +365,7 @@ export default function AdminPage() {
                     <button
                       onClick={() => handleModerationDecision('rejected')}
                       disabled={isProcessing}
-                      className="py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                      className="py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-900 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
                     >
                       <XCircle className="w-4 h-4" />
                       <span>Reject Listing</span>
@@ -399,9 +380,9 @@ export default function AdminPage() {
 
       {/* 5. TAB 2: DUPLICATE INVESTIGATOR */}
       {activeTab === 'duplicates' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-6">
           <div>
-            <h2 className="text-lg font-black text-stone-900">Spatial Proximity &amp; Duplicate Detector</h2>
+            <h2 className="text-lg font-semibold text-stone-900">Spatial Proximity &amp; Duplicate Detector</h2>
             <p className="text-xs text-stone-500 mt-0.5">
               Scans PostGIS coordinate clusters within 100 meters and ±15% price band to identify duplicated listings across brokers.
             </p>
@@ -409,8 +390,8 @@ export default function AdminPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Target Latitude</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="admindashboard-target-latitude">Target Latitude</label>
+              <input id="admindashboard-target-latitude"
                 type="number"
                 step="0.0001"
                 value={duplicateQuery.lat}
@@ -419,8 +400,8 @@ export default function AdminPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Target Longitude</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="admindashboard-target-longitude">Target Longitude</label>
+              <input id="admindashboard-target-longitude"
                 type="number"
                 step="0.0001"
                 value={duplicateQuery.lng}
@@ -429,8 +410,8 @@ export default function AdminPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Target Price (INR)</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="admindashboard-target-price-inr">Target Price (INR)</label>
+              <input id="admindashboard-target-price-inr"
                 type="number"
                 value={duplicateQuery.price}
                 onChange={(e) => setDuplicateQuery({ ...duplicateQuery, price: Number(e.target.value) })}
@@ -440,7 +421,7 @@ export default function AdminPage() {
             <div className="pt-5">
               <button
                 onClick={checkDuplicates}
-                className="w-full py-2.5 bg-purple-700 hover:bg-purple-600 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                className="w-full py-2.5 bg-[var(--powder)] hover:bg-blue-100 text-[var(--action)] rounded-xl text-xs font-bold transition shadow-sm"
               >
                 Scan Proximity
               </button>
@@ -452,7 +433,7 @@ export default function AdminPage() {
               Scan Results ({duplicateResults.length} potential matches found):
             </h4>
             {duplicateResults.length === 0 ? (
-              <div className="p-6 text-center text-xs text-stone-400 bg-stone-50 rounded-2xl">
+              <div className="p-6 text-center text-xs text-slate-600 bg-stone-50 rounded-2xl">
                 No duplicate listing detected in this proximity radius.
               </div>
             ) : (
@@ -468,7 +449,7 @@ export default function AdminPage() {
                         {res.location?.locality}, {res.location?.city} • Listed by: {res.lister?.full_name}
                       </div>
                     </div>
-                    <div className="text-right font-black text-amber-900">
+                    <div className="text-right font-semibold text-amber-900">
                       {formatIndianPrice(res.price)}
                     </div>
                   </div>
@@ -481,16 +462,16 @@ export default function AdminPage() {
 
       {/* 6. TAB 3: USER & LISTER MANAGEMENT */}
       {activeTab === 'users' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-6">
           <div>
-            <h2 className="text-lg font-black text-stone-900">Platform Accounts &amp; Identities</h2>
+            <h2 className="text-lg font-semibold text-stone-900">Platform Accounts &amp; Identities</h2>
             <p className="text-xs text-stone-500 mt-0.5">
               Manage permissions, phone verification status, and account suspension enforcement.
             </p>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div tabIndex={0} role="region" aria-label="Scrollable user management table" className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="bg-stone-50 text-stone-500 uppercase text-[10px] tracking-wider border-b">
                 <tr>
                   <th className="p-3">User</th>
@@ -505,7 +486,7 @@ export default function AdminPage() {
                   <tr key={u.id} className="hover:bg-stone-50/50">
                     <td className="p-3">
                       <div className="font-bold text-stone-800">{u.full_name}</div>
-                      <div className="text-stone-400 text-[11px]">{u.email}</div>
+                      <div className="text-slate-600 text-[11px]">{u.email}</div>
                     </td>
                     <td className="p-3 font-semibold capitalize">{u.role}</td>
                     <td className="p-3">
@@ -553,8 +534,8 @@ export default function AdminPage() {
 
       {/* 7. TAB 4: FRAUD & COMPLAINTS DESK */}
       {activeTab === 'reports' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-4">
-          <h2 className="text-lg font-black text-stone-900">User Complaints &amp; Fraud Reports</h2>
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-4">
+          <h2 className="text-lg font-semibold text-stone-900">User Complaints &amp; Fraud Reports</h2>
           {reportsList.length === 0 ? (
             <div className="p-8 text-center text-xs text-stone-500">No active complaints filed.</div>
           ) : (
@@ -566,7 +547,7 @@ export default function AdminPage() {
                 >
                   <div className="flex items-center justify-between font-bold">
                     <span className="text-rose-700">{r.reason}</span>
-                    <span className="text-stone-400 font-normal">{formatIndianDate(r.created_at)}</span>
+                    <span className="text-slate-600 font-normal">{formatIndianDate(r.created_at)}</span>
                   </div>
                   <p className="text-stone-700 leading-relaxed">&ldquo;{r.details}&rdquo;</p>
                   <div className="text-[11px] text-stone-500">
@@ -581,8 +562,8 @@ export default function AdminPage() {
 
       {/* 8. TAB 5: IMMUTABLE AUDIT LOGS */}
       {activeTab === 'audit' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-4">
-          <h2 className="text-lg font-black text-stone-900">Immutable Administrative Audit Log</h2>
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-4">
+          <h2 className="text-lg font-semibold text-stone-900">Immutable Administrative Audit Log</h2>
           <div className="space-y-2">
             {auditLogs.map((log) => (
               <div
@@ -592,11 +573,11 @@ export default function AdminPage() {
                 <div>
                   <span className="font-mono font-bold text-purple-800 mr-2">{log.action}</span>
                   <span className="text-stone-600">by {log.actor_name || 'System'}</span>
-                  <div className="text-[11px] text-stone-400 font-mono mt-0.5">
+                  <div className="text-[11px] text-slate-600 font-mono mt-0.5">
                     {JSON.stringify(log.details)}
                   </div>
                 </div>
-                <span className="text-[11px] text-stone-400 font-medium shrink-0">
+                <span className="text-[11px] text-slate-600 font-medium shrink-0">
                   {formatIndianDate(log.created_at)}
                 </span>
               </div>

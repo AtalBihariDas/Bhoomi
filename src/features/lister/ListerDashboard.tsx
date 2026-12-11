@@ -5,6 +5,7 @@
 // Lister Dashboard: Listings, Version History, Leads & Phone Verification
 // ==============================================================================
 
+import { Segmented, Status } from '@/components/ui/primitives';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth/context';
@@ -125,24 +126,22 @@ export default function ListerDashboard() {
       : myProperties.filter((p) => p.status === statusFilter);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="page-shell py-8 space-y-8">
       {/* 1. DASHBOARD PROFILE BANNER */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-brand-800 text-white flex items-center justify-center font-black text-2xl shadow-md">
+          <div className="w-12 h-12 shrink-0 rounded-2xl bg-[var(--mint)] text-[var(--action)] flex items-center justify-center font-semibold text-2xl shadow-md">
             {user?.full_name?.substring(0, 2).toUpperCase() || 'US'}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-stone-900">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-semibold text-stone-900">
                 {user?.full_name || 'Lister Account'}
               </h1>
-              <span className="bg-stone-100 text-stone-700 text-xs font-bold px-2.5 py-0.5 rounded-full capitalize">
-                {user?.role || 'Owner'}
-              </span>
+              <Status tone="info">{user?.role || 'Owner'}</Status>
             </div>
             <div className="text-xs text-stone-500 mt-1 flex flex-wrap items-center gap-3">
-              <span>{user?.email}</span>
+              <span className="break-all">{user?.email}</span>
               <span>•</span>
               <span>{user?.phone || 'No phone added'}</span>
               <span>•</span>
@@ -163,7 +162,7 @@ export default function ListerDashboard() {
         <div className="flex items-center gap-3">
           <Link
             href="/list-property"
-            className="flex items-center gap-1.5 px-5 py-2.5 bg-brand-800 hover:bg-brand-700 text-white text-xs font-bold rounded-xl shadow-sm transition"
+            className="flex items-center gap-1.5 px-5 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] text-xs font-bold rounded-xl shadow-sm transition"
           >
             <PlusCircle className="w-4 h-4 text-emerald-400" />
             <span>Post New Listing</span>
@@ -171,43 +170,23 @@ export default function ListerDashboard() {
         </div>
       </div>
 
-      {/* 2. DASHBOARD TABS NAVIGATION */}
-      <div className="flex border-b border-stone-200 gap-2 overflow-x-auto pb-1">
-        {[
-          { id: 'listings', label: 'My Properties', icon: Building2, count: myProperties.length },
-          { id: 'inquiries', label: 'Inquiries & Leads', icon: Inbox, count: inquiries.length },
-          { id: 'versions', label: 'Audit Version History', icon: History },
-          { id: 'verification', label: 'Identity & Phone Verification', icon: ShieldCheck },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-xs sm:text-sm font-bold transition whitespace-nowrap border-b-2 ${
-                isActive
-                  ? 'border-brand-800 text-brand-800 bg-white shadow-sm'
-                  : 'border-transparent text-stone-500 hover:text-stone-800 hover:bg-stone-50'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-              {tab.count !== undefined && (
-                <span className="bg-stone-100 text-stone-700 text-[11px] font-bold px-2 py-0.2 rounded-full">
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        label="Lister dashboard sections"
+        options={[
+          { value: 'listings', label: 'Listings', icon: <Building2 size={17} aria-hidden="true" /> },
+          { value: 'inquiries', label: 'Inquiries', icon: <Inbox size={17} aria-hidden="true" /> },
+          { value: 'versions', label: 'Version history', icon: <History size={17} aria-hidden="true" /> },
+          { value: 'verification', label: 'Verification', icon: <ShieldCheck size={17} aria-hidden="true" /> },
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
 
       {/* 3. TAB 1: MY PROPERTIES */}
       {activeTab === 'listings' && (
         <div className="space-y-6">
           {/* Status Filter Pills */}
-          <div className="flex gap-2 overflow-x-auto pb-1 text-xs">
+          <div className="flex flex-wrap gap-2 text-xs">
             {[
               { id: 'all', label: 'All Listings' },
               { id: 'published', label: 'Published & Live' },
@@ -219,9 +198,9 @@ export default function ListerDashboard() {
               <button
                 key={s.id}
                 onClick={() => setStatusFilter(s.id as any)}
-                className={`px-3 py-1.5 rounded-lg font-bold transition whitespace-nowrap ${
+                className={`min-h-11 px-3 rounded-xl font-semibold transition ${
                   statusFilter === s.id
-                    ? 'bg-stone-900 text-white'
+                    ? 'bg-[var(--mint)] text-[var(--heading)]'
                     : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50'
                 }`}
               >
@@ -231,15 +210,15 @@ export default function ListerDashboard() {
           </div>
 
           {filteredProperties.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-3xl border border-stone-200 space-y-3">
-              <Building2 className="w-10 h-10 text-stone-400 mx-auto" />
+            <div className="p-12 text-center bg-white rounded-2xl border border-stone-200 space-y-3">
+              <Building2 className="w-10 h-10 text-slate-600 mx-auto" />
               <h3 className="font-bold text-stone-800 text-sm">No properties in this category</h3>
               <p className="text-xs text-stone-500 max-w-sm mx-auto">
                 Ready to find buyers or tenants? Create your first property listing in minutes.
               </p>
               <Link
                 href="/list-property"
-                className="inline-block px-5 py-2.5 bg-brand-800 text-white rounded-xl text-xs font-bold"
+                className="inline-block px-5 py-2.5 bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold"
               >
                 Post New Property
               </Link>
@@ -251,8 +230,8 @@ export default function ListerDashboard() {
                   key={prop.id}
                   className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-5"
                 >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="relative w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-stone-100">
+                  <div className="flex w-full min-w-0 items-center gap-3 md:w-auto">
+                    <div className="relative w-16 sm:w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-stone-100">
                       <img
                         src={prop.media?.[0]?.url || 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=400'}
                         alt={prop.title}
@@ -260,7 +239,7 @@ export default function ListerDashboard() {
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
                         <span
                           className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
                             prop.status === 'published'
@@ -320,7 +299,7 @@ export default function ListerDashboard() {
                     {prop.status === 'published' && (
                       <button
                         onClick={() => handleUpdateStatus(prop.id, 'sold')}
-                        className="px-3 py-1.5 rounded-lg bg-brand-800 hover:bg-brand-700 text-white text-xs font-bold transition"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] text-xs font-bold transition"
                       >
                         Mark as Sold
                       </button>
@@ -342,8 +321,8 @@ export default function ListerDashboard() {
           </div>
 
           {inquiries.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-3xl border border-stone-200">
-              <Inbox className="w-10 h-10 text-stone-400 mx-auto mb-2" />
+            <div className="p-12 text-center bg-white rounded-2xl border border-stone-200">
+              <Inbox className="w-10 h-10 text-slate-600 mx-auto mb-2" />
               <p className="text-xs text-stone-500">No leads or inquiries received yet.</p>
             </div>
           ) : (
@@ -356,7 +335,7 @@ export default function ListerDashboard() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2.5">
                     <div>
                       <span className="font-bold text-stone-900 text-sm">{inq.sender_name}</span>
-                      <span className="text-xs text-stone-400 ml-2 font-medium">
+                      <span className="text-xs text-slate-600 ml-2 font-medium">
                         {formatIndianDate(inq.created_at)}
                       </span>
                     </div>
@@ -408,10 +387,10 @@ export default function ListerDashboard() {
 
       {/* 5. TAB 3: IMMUTABLE VERSION HISTORY */}
       {activeTab === 'versions' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-stone-100 pb-4">
             <div>
-              <h2 className="text-lg font-black text-stone-900">Listing Change History &amp; Versions</h2>
+              <h2 className="text-lg font-semibold text-stone-900">Listing Change History &amp; Versions</h2>
               <p className="text-xs text-stone-500 mt-0.5">
                 Immutable audit snapshots created whenever property details, pricing, or moderation status changes.
               </p>
@@ -438,7 +417,7 @@ export default function ListerDashboard() {
                     <span className="font-extrabold text-stone-800 text-sm">
                       Version #{v.version_number}
                     </span>
-                    <span className="text-stone-400 font-medium">{formatIndianDate(v.created_at)}</span>
+                    <span className="text-slate-600 font-medium">{formatIndianDate(v.created_at)}</span>
                   </div>
 
                   <div className="text-stone-700 font-medium">
@@ -462,9 +441,9 @@ export default function ListerDashboard() {
 
       {/* 6. TAB 4: IDENTITY & PHONE VERIFICATION */}
       {activeTab === 'verification' && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-sm max-w-2xl space-y-6">
+        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm max-w-2xl space-y-6">
           <div>
-            <h2 className="text-lg font-black text-stone-900">Lister Identity &amp; Phone Verification</h2>
+            <h2 className="text-lg font-semibold text-stone-900">Lister Identity &amp; Phone Verification</h2>
             <p className="text-xs text-stone-500 mt-1">
               Bhoomi enforces verified phone control to eliminate fraudulent broker spam and phantom inventory.
             </p>
@@ -474,7 +453,7 @@ export default function ListerDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-stone-700">Phone Number:</span>
-                <div className="text-base font-black text-stone-900 font-mono">
+                <div className="text-base font-semibold text-stone-900 font-mono">
                   {user?.phone || 'Not added yet'}
                 </div>
               </div>
@@ -495,7 +474,7 @@ export default function ListerDashboard() {
               <div className="pt-2 border-t border-stone-200">
                 <Link
                   href="/auth/verify-phone"
-                  className="inline-block px-5 py-2.5 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                  className="inline-block px-5 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-sm"
                 >
                   Complete 6-Digit OTP Verification &rarr;
                 </Link>

@@ -1,369 +1,160 @@
 'use client';
 
-// ==============================================================================
-// BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
-// Synchronized Search Results with List & Interactive Map View
-// ==============================================================================
-
-import React, { useState, useEffect, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
-import { Property, SearchFilterState, TransactionType, PropertyCategory } from '@/types';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Columns2, List, Map as MapIcon, SlidersHorizontal } from 'lucide-react';
 import { PropertyCard } from '@/components/property/PropertyCard';
+import { PropertyGrid } from '@/components/property/PropertyGrid';
 import { PropertyMap } from '@/features/maps/PropertyMap';
 import { FilterSidebar } from '@/components/property/FilterSidebar';
-import {
-  List,
-  Map as MapIcon,
-  Columns,
-  SlidersHorizontal,
-  ChevronDown,
-  Building2,
-  X,
-  Search,
-} from 'lucide-react';
+import { Dialog } from '@/components/ui/Dialog';
+import { Button, EmptyState, Input, ListingSkeleton, Pagination, Segmented, Select } from '@/components/ui/primitives';
+import { parseSearchFilters, serializeSearchFilters } from './searchFilters';
+import type { Property, SearchFilterState } from '@/types';
 
-function SearchResultsContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
+const viewOptions = [
+  { value: 'list', label: 'List', icon: <List size={16} aria-hidden="true" /> },
+  { value: 'split', label: 'Split', icon: <Columns2 size={16} aria-hidden="true" /> },
+  { value: 'map', label: 'Map', icon: <MapIcon size={16} aria-hidden="true" /> },
+] as const;
 
-  // View mode: 'split' | 'list' | 'map'
-  const [viewMode, setViewMode] = useState<'split' | 'list' | 'map'>('split');
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const [highlightedPropertyId, setHighlightedPropertyId] = useState<string | null>(null);
+const PAGE_SIZE = 24;
 
-  // Search filter state from URL
-  const [filters, setFilters] = useState<SearchFilterState>({
-    query: searchParams.get('query') || undefined,
-    city: searchParams.get('city') || undefined,
-    transaction_type: (searchParams.get('type') as TransactionType) || undefined,
-    category: (searchParams.get('category') as PropertyCategory) || undefined,
-    min_price: searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : undefined,
-    max_price: searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : undefined,
-    is_verified_only: searchParams.get('verified') === 'true',
-    sort_by: (searchParams.get('sort') as any) || 'newest',
-    page: 1,
-  });
-
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [totalResults, setTotalResults] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Fetch properties from server API
-  const fetchProperties = async (currentFilters: SearchFilterState) => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (currentFilters.query) params.set('query', currentFilters.query);
-      if (currentFilters.city && currentFilters.city !== 'all') params.set('city', currentFilters.city);
-      if (currentFilters.transaction_type && currentFilters.transaction_type !== 'all')
-        params.set('type', currentFilters.transaction_type);
-      if (currentFilters.category && currentFilters.category !== 'all')
-        params.set('category', currentFilters.category);
-      if (currentFilters.min_price) params.set('minPrice', currentFilters.min_price.toString());
-      if (currentFilters.max_price) params.set('maxPrice', currentFilters.max_price.toString());
-      if (currentFilters.bedrooms && currentFilters.bedrooms.length > 0)
-        params.set('bedrooms', currentFilters.bedrooms.join(','));
-      if (currentFilters.furnishing && currentFilters.furnishing.length > 0)
-        params.set('furnishing', currentFilters.furnishing.join(','));
-      if (currentFilters.seller_type && currentFilters.seller_type.length > 0)
-        params.set('sellerType', currentFilters.seller_type.join(','));
-      if (currentFilters.is_verified_only) params.set('verified', 'true');
-      if (currentFilters.sort_by) params.set('sort', currentFilters.sort_by);
-      if (currentFilters.bounds) {
-        params.set('north', currentFilters.bounds.north.toString());
-        params.set('south', currentFilters.bounds.south.toString());
-        params.set('east', currentFilters.bounds.east.toString());
-        params.set('west', currentFilters.bounds.west.toString());
-      }
-
-      const res = await fetch(`/api/properties?${params.toString()}`);
-      const data = await res.json();
-
-      if (data.success) {
-        setProperties(data.data);
-        setTotalResults(data.total);
-      }
-    } catch (err) {
-      console.error('Failed to fetch properties:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+function SearchLocation({ value, onCommit }: { value: string; onCommit: (query: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    fetchProperties(filters);
-  }, [
-    filters.query,
-    filters.city,
-    filters.transaction_type,
-    filters.category,
-    filters.min_price,
-    filters.max_price,
-    filters.bedrooms,
-    filters.furnishing,
-    filters.seller_type,
-    filters.is_verified_only,
-    filters.sort_by,
-  ]);
+    setDraft(value);
+    return () => clearTimeout(timer.current);
+  }, [value]);
 
-  const handleFilterChange = (newFilters: SearchFilterState) => {
-    setFilters(newFilters);
-    // Sync to URL parameters for shareable search
-    const params = new URLSearchParams();
-    if (newFilters.query) params.set('query', newFilters.query);
-    if (newFilters.city) params.set('city', newFilters.city);
-    if (newFilters.transaction_type && newFilters.transaction_type !== 'all')
-      params.set('type', newFilters.transaction_type);
-    if (newFilters.category && newFilters.category !== 'all')
-      params.set('category', newFilters.category);
-    if (newFilters.min_price) params.set('minPrice', newFilters.min_price.toString());
-    if (newFilters.max_price) params.set('maxPrice', newFilters.max_price.toString());
-    if (newFilters.is_verified_only) params.set('verified', 'true');
-    router.replace(`/properties?${params.toString()}`, { scroll: false });
-  };
+  return <Input
+    label="Search location or keyword"
+    value={draft}
+    placeholder="City, locality or PIN code"
+    onChange={(event) => {
+      const next = event.target.value;
+      setDraft(next);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => onCommit(next), 180);
+    }}
+  />;
+}
 
-  const handleResetFilters = () => {
-    const emptyFilters: SearchFilterState = {
-      query: undefined,
-      city: undefined,
-      transaction_type: undefined,
-      category: undefined,
-      min_price: undefined,
-      max_price: undefined,
-      bedrooms: undefined,
-      furnishing: undefined,
-      seller_type: undefined,
-      is_verified_only: false,
-      sort_by: 'newest',
-      page: 1,
+function SearchResults() {
+  const query = useSearchParams().toString();
+  const filters = parseSearchFilters(new URLSearchParams(query));
+  const [view, setView] = useState<(typeof viewOptions)[number]['value']>('list');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const viewportFilter = useRef<{ city: string | undefined; bounds: NonNullable<SearchFilterState['bounds']> } | null>(null);
+  const [result, setResult] = useState<{ query: string; properties: Property[]; total: number }>();
+  const [failedQuery, setFailedQuery] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const current = parseSearchFilters(new URLSearchParams(query));
+    const params = serializeSearchFilters(current);
+    const viewport = viewportFilter.current;
+    if (viewport && viewport.city === current.city) {
+      for (const [name, coordinate] of Object.entries(viewport.bounds)) params.set(name, String(coordinate));
+    }
+    params.set('limit', String(PAGE_SIZE));
+    const delay = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/properties?${params}`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Search request failed');
+        const { data, total } = await response.json();
+        if (!controller.signal.aborted) {
+          setFailedQuery(undefined);
+          setResult({ query, properties: data, total });
+        }
+      } catch {
+        if (!controller.signal.aborted) setFailedQuery(query);
+      }
+    }, 120);
+
+    return () => {
+      clearTimeout(delay);
+      controller.abort();
     };
-    setFilters(emptyFilters);
-    router.replace('/properties', { scroll: false });
-  };
+  }, [query, attempt]);
+
+  function setFilters(next: SearchFilterState) {
+    const params = serializeSearchFilters(next).toString();
+    window.history.replaceState(null, '', params ? `/properties?${params}` : '/properties');
+  }
+
+  function reset() {
+    viewportFilter.current = null;
+    setFilters({ page: 1, sort_by: 'newest' });
+  }
+
+  const properties = result?.query === query ? result.properties : [];
+  const total = result?.query === query ? result.total : 0;
+  const failed = failedQuery === query;
+  const loading = result?.query !== query && !failed;
+
+  const filterPanel = <FilterSidebar filters={filters} onChange={(next) => setFilters({ ...next, page: 1 })} onReset={reset} />;
+  const cards = failed ? (
+    <EmptyState title="Search is temporarily unavailable" description="Try loading the results again." action={
+      <Button variant="secondary" onClick={() => { setFailedQuery(undefined); setAttempt((value) => value + 1); }}>Retry search</Button>
+    } />
+  ) : loading ? <ListingSkeleton /> : total === 0 ? (
+    <EmptyState title="No matching properties" description="Try a different location or broaden your filters." action={
+      <Button variant="secondary" onClick={reset}>Reset filters</Button>
+    } />
+  ) : (
+    <div className="space-y-5">
+      {view === 'split' ? (
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1">
+          {properties.map((property) => <PropertyCard key={property.id} property={property} isHighlighted={property.id === highlight} onHover={setHighlight} />)}
+        </div>
+      ) : <PropertyGrid properties={properties} />}
+      <Pagination page={filters.page ?? 1} totalPages={Math.ceil(total / PAGE_SIZE)} onChange={(page) => setFilters({ ...filters, page })} />
+    </div>
+  );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      {/* 1. TOP CONTROLS & VIEW TOGGLE BAR */}
-      <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        {/* Left: Summary Count & Search Input */}
-        <div className="flex items-center gap-3 flex-1 min-w-[260px]">
-          <div className="text-stone-800">
-            <h1 className="text-lg font-black tracking-tight leading-none">
-              {filters.city ? `${filters.city} Real Estate` : 'All India Properties'}
-            </h1>
-            <p className="text-xs text-stone-500 mt-1 font-medium">
-              Showing <strong>{totalResults}</strong> verified results
-            </p>
-          </div>
+    <div className="page-shell space-y-5 py-7 sm:py-10">
+      <div className="space-y-2">
+        <h1 className="section-title">{filters.city ? `Properties in ${filters.city}` : 'Explore properties'}</h1>
+        <p className="text-sm" aria-live="polite">{loading ? 'Loading listings…' : failed ? 'Results unavailable' : `${total} ${total === 1 ? 'property' : 'properties'}`}</p>
+      </div>
 
-          <div className="relative flex-1 max-w-sm hidden sm:block">
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={filters.query || ''}
-              onChange={(e) =>
-                setFilters({ ...filters, query: e.target.value ? e.target.value : undefined })
-              }
-              placeholder="Search locality, landmark, PIN..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-stone-200 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-700"
-            />
-          </div>
-        </div>
-
-        {/* Right: Sort & View Toggle Buttons */}
-        <div className="flex items-center gap-2">
-          {/* Mobile Filter Toggle */}
-          <button
-            onClick={() => setIsFilterDrawerOpen(!isFilterDrawerOpen)}
-            className="lg:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 bg-stone-50 hover:bg-stone-100"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-brand-700" />
-            <span>Filters</span>
-          </button>
-
-          {/* Sort Dropdown */}
-          <select
-            value={filters.sort_by || 'newest'}
-            onChange={(e) => handleFilterChange({ ...filters, sort_by: e.target.value as any })}
-            className="text-xs font-semibold bg-stone-50 border border-stone-200 rounded-xl px-3 py-1.5 text-stone-700 focus:outline-none"
-          >
-            <option value="newest">Sort: Newest</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-          </select>
-
-          {/* Synchronized View Switcher */}
-          <div className="flex bg-stone-100 p-1 rounded-xl border border-stone-200">
-            <button
-              onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
-                viewMode === 'list'
-                  ? 'bg-brand-800 text-white shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-              title="List View Only"
-            >
-              <List className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">List</span>
-            </button>
-
-            <button
-              onClick={() => setViewMode('split')}
-              className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
-                viewMode === 'split'
-                  ? 'bg-brand-800 text-white shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-              title="Split View (List + Interactive Map)"
-            >
-              <Columns className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Split</span>
-            </button>
-
-            <button
-              onClick={() => setViewMode('map')}
-              className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
-                viewMode === 'map'
-                  ? 'bg-brand-800 text-white shadow-sm'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-              title="Full Interactive Map View"
-            >
-              <MapIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Map</span>
-            </button>
-          </div>
+      <div className="ui-card grid items-end gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(9rem,13rem)_auto]">
+        <SearchLocation value={filters.query ?? ''} onCommit={(location) => {
+          const current = parseSearchFilters(new URLSearchParams(window.location.search));
+          setFilters({ ...current, query: location, page: 1 });
+        }} />
+        <Select label="Sort by" value={filters.sort_by} onChange={(event) => setFilters({ ...filters, sort_by: event.target.value as SearchFilterState['sort_by'], page: 1 })}>
+          <option value="newest">Newest</option>
+          <option value="price_asc">Lowest price</option>
+          <option value="price_desc">Highest price</option>
+        </Select>
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-1">
+          <Button variant="secondary" onClick={() => setFilterOpen(true)} className="xl:hidden"><SlidersHorizontal size={17} aria-hidden="true" /> Filters</Button>
+          <Segmented className="flex-1" label="Property result view" options={viewOptions} value={view} onChange={(next) => {
+            if (next !== 'split') viewportFilter.current = null;
+            setView(next);
+          }} />
         </div>
       </div>
 
-      {/* 2. MAIN LAYOUT: SIDEBAR + RESULTS + MAP */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Filter Sidebar (Desktop) */}
-        <div className="hidden lg:block lg:col-span-3 sticky top-24">
-          <FilterSidebar
-            filters={filters}
-            onChange={handleFilterChange}
-            onReset={handleResetFilters}
-          />
-        </div>
-
-        {/* Mobile Filter Modal */}
-        {isFilterDrawerOpen && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm lg:hidden flex justify-end">
-            <div className="w-80 bg-white h-full overflow-y-auto p-4 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b">
-                <span className="font-bold text-sm">Filters</span>
-                <button
-                  onClick={() => setIsFilterDrawerOpen(false)}
-                  className="p-1 rounded-md text-stone-500 hover:bg-stone-100"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <FilterSidebar
-                filters={filters}
-                onChange={(f) => {
-                  handleFilterChange(f);
-                  setIsFilterDrawerOpen(false);
-                }}
-                onReset={handleResetFilters}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Dynamic Center/Right: Split, List, or Map View */}
-        <div
-          className={`${
-            viewMode === 'list'
-              ? 'lg:col-span-9'
-              : viewMode === 'map'
-              ? 'lg:col-span-9'
-              : 'lg:col-span-9'
-          }`}
-        >
-          {viewMode === 'split' && (
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-              {/* Left Column: Property Cards */}
-              <div className="xl:col-span-6 space-y-4 max-h-[calc(100vh-170px)] overflow-y-auto pr-1">
-                {isLoading ? (
-                  <div className="p-8 text-center text-xs text-stone-500 font-semibold">
-                    Searching verified database...
-                  </div>
-                ) : properties.length === 0 ? (
-                  <div className="p-12 text-center bg-white rounded-2xl border border-stone-200 space-y-3">
-                    <Building2 className="w-12 h-12 text-stone-400 mx-auto" />
-                    <h3 className="font-bold text-stone-800 text-sm">No properties match your criteria</h3>
-                    <p className="text-xs text-stone-500 max-w-xs mx-auto">
-                      Try widening your budget, clearing specific filters, or searching another Indian locality.
-                    </p>
-                    <button
-                      onClick={handleResetFilters}
-                      className="px-4 py-2 bg-brand-800 text-white rounded-xl text-xs font-bold"
-                    >
-                      Reset All Filters
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4">
-                    {properties.map((property) => (
-                      <PropertyCard
-                        key={property.id}
-                        property={property}
-                        isHighlighted={property.id === highlightedPropertyId}
-                        onHover={(id) => setHighlightedPropertyId(id)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Right Column: Sticky Interactive Map */}
-              <div className="xl:col-span-6 sticky top-24 h-[calc(100vh-170px)] min-h-[460px]">
-                <PropertyMap
-                  properties={properties}
-                  highlightedPropertyId={highlightedPropertyId}
-                  onSelectProperty={(prop) => setHighlightedPropertyId(prop.id)}
-                  onBoundsChange={(bounds) => {
-                    // Update bounds without triggering full page reset
-                    setFilters((prev) => ({ ...prev, bounds }));
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {viewMode === 'list' && (
-            <div className="space-y-4">
-              {isLoading ? (
-                <div className="p-8 text-center text-xs text-stone-500 font-semibold">
-                  Searching database...
-                </div>
-              ) : properties.length === 0 ? (
-                <div className="p-12 text-center bg-white rounded-2xl border border-stone-200">
-                  <p className="text-xs text-stone-500">No properties found. Try resetting filters.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {properties.map((property) => (
-                    <PropertyCard
-                      key={property.id}
-                      property={property}
-                      isHighlighted={property.id === highlightedPropertyId}
-                      onHover={(id) => setHighlightedPropertyId(id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {viewMode === 'map' && (
-            <div className="h-[calc(100vh-170px)] min-h-[550px]">
-              <PropertyMap
-                properties={properties}
-                highlightedPropertyId={highlightedPropertyId}
-                onSelectProperty={(prop) => setHighlightedPropertyId(prop.id)}
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[15.5rem_minmax(0,1fr)]">
+        <aside aria-label="Property filters" className="hidden xl:block">{filterPanel}</aside>
+        {filterOpen && <Dialog title="Property filters" variant="drawer" onClose={() => setFilterOpen(false)}>
+          <div className="pt-10">{filterPanel}</div>
+          <Button className="mt-4 w-full" onClick={() => setFilterOpen(false)}>Show results</Button>
+        </Dialog>}
+        <div className={`grid min-w-0 gap-5 ${view === 'split' ? 'xl:grid-cols-2' : ''}`}>
+          {view !== 'map' && cards}
+          {view !== 'list' && (
+            <div className="h-[min(68dvh,38rem)] min-h-72 min-w-0">
+              <PropertyMap properties={properties} highlightedPropertyId={highlight} onSelectProperty={(property) => setHighlight(property.id)}
+                onBoundsChange={view === 'split' ? (bounds) => { viewportFilter.current = { city: filters.city, bounds }; } : undefined}
               />
             </div>
           )}
@@ -374,9 +165,5 @@ function SearchResultsContent() {
 }
 
 export default function PropertiesPage() {
-  return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-stone-500">Loading marketplace...</div>}>
-      <SearchResultsContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="page-shell py-8"><ListingSkeleton /></div>}><SearchResults /></Suspense>;
 }

@@ -78,7 +78,7 @@ export function ReportModal({ property, isOpen, onClose }: ReportModalProps) {
           </p>
           <button
             onClick={onClose}
-            className="mt-2 px-5 py-2 bg-stone-900 text-white rounded-xl text-xs font-bold hover:bg-stone-800"
+            className="mt-2 px-5 py-2 bg-[var(--mint)] text-[var(--heading)] rounded-xl text-xs font-bold hover:bg-[var(--sage)]"
           >
             Close
           </button>
@@ -101,8 +101,8 @@ export function ReportModal({ property, isOpen, onClose }: ReportModalProps) {
           )}
 
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Reason for Complaint</label>
-            <select
+            <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="reportmodal-reason-for-complaint">Reason for Complaint</label>
+            <select id="reportmodal-reason-for-complaint"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               className="w-full text-xs px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
@@ -116,8 +116,8 @@ export function ReportModal({ property, isOpen, onClose }: ReportModalProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Detailed Description</label>
-            <textarea
+            <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="reportmodal-detailed-description">Detailed Description</label>
+            <textarea id="reportmodal-detailed-description"
               rows={3}
               required
               value={details}
@@ -130,7 +130,7 @@ export function ReportModal({ property, isOpen, onClose }: ReportModalProps) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition disabled:opacity-50"
+            className="w-full py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-900 rounded-xl text-xs font-bold transition disabled:opacity-50"
           >
             {isSubmitting ? 'Filing Report...' : 'Submit to Moderation Queue'}
           </button>

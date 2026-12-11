@@ -87,14 +87,14 @@ export default function PropertyDetailPage() {
 
   if (!property) {
     return (
-      <div className="max-w-xl mx-auto my-16 p-8 bg-white rounded-3xl border border-stone-200 text-center space-y-4">
+      <div className="max-w-xl mx-4 sm:mx-auto my-12 p-6 bg-white rounded-2xl border border-stone-200 text-center space-y-4">
         <h2 className="text-xl font-bold text-stone-900">Property Listing Not Found</h2>
         <p className="text-xs text-stone-500">
           This listing may have been sold, archived, or is currently under moderation review.
         </p>
         <Link
           href="/properties"
-          className="inline-block px-5 py-2.5 bg-brand-800 text-white rounded-xl text-xs font-bold"
+          className="inline-block px-5 py-2.5 bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold"
         >
           Return to Marketplace
         </Link>
@@ -119,7 +119,7 @@ export default function PropertyDetailPage() {
   ).slice(0, 3);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+    <div className="page-shell py-8 space-y-10">
       {/* 1. BREADCRUMBS & TOP BAR */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-stone-500">
         <div className="flex items-center gap-1.5 font-medium">
@@ -168,11 +168,11 @@ export default function PropertyDetailPage() {
       {/* 3. MAIN CONTENT & SIDEBAR GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left Column (Details) */}
-        <div className="lg:col-span-8 space-y-8">
+        <div className="lg:col-span-8 min-w-0 space-y-8">
           {/* Header Info */}
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="bg-brand-900 text-white text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
+              <span className="bg-[var(--sage)] text-[var(--action)] text-[11px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
                 {property.transaction_type === 'buy' ? 'For Sale' : property.transaction_type === 'rent' ? 'For Rent' : 'Commercial Lease'}
               </span>
 
@@ -190,7 +190,7 @@ export default function PropertyDetailPage() {
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-black text-stone-900 leading-snug tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-stone-900 leading-snug tracking-tight">
               {property.title}
             </h1>
 
@@ -206,7 +206,7 @@ export default function PropertyDetailPage() {
           {/* Key Specifications Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-5 rounded-2xl border border-stone-200 shadow-sm text-xs">
             <div className="space-y-0.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 Carpet Area
               </span>
               <div className="font-extrabold text-stone-800 text-sm flex items-center gap-1">
@@ -216,7 +216,7 @@ export default function PropertyDetailPage() {
             </div>
 
             <div className="space-y-0.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 Configuration
               </span>
               <div className="font-extrabold text-stone-800 text-sm flex items-center gap-1">
@@ -228,7 +228,7 @@ export default function PropertyDetailPage() {
             </div>
 
             <div className="space-y-0.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 Furnishing
               </span>
               <div className="font-extrabold text-stone-800 text-sm capitalize">
@@ -237,7 +237,7 @@ export default function PropertyDetailPage() {
             </div>
 
             <div className="space-y-0.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 Floor Position
               </span>
               <div className="font-extrabold text-stone-800 text-sm">
@@ -263,29 +263,29 @@ export default function PropertyDetailPage() {
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-3 gap-x-6 text-xs divide-y divide-stone-100 sm:divide-y-0">
               <div>
-                <span className="text-stone-400 block text-[11px]">Super Built-up Area:</span>
+                <span className="text-slate-600 block text-[11px]">Super Built-up Area:</span>
                 <span className="font-bold text-stone-800">
                   {property.attributes?.super_built_up_area || property.attributes?.carpet_area} sq.ft
                 </span>
               </div>
               <div>
-                <span className="text-stone-400 block text-[11px]">Bathrooms:</span>
+                <span className="text-slate-600 block text-[11px]">Bathrooms:</span>
                 <span className="font-bold text-stone-800">{property.attributes?.bathrooms || 1}</span>
               </div>
               <div>
-                <span className="text-stone-400 block text-[11px]">Balconies:</span>
+                <span className="text-slate-600 block text-[11px]">Balconies:</span>
                 <span className="font-bold text-stone-800">{property.attributes?.balconies || 0}</span>
               </div>
               <div>
-                <span className="text-stone-400 block text-[11px]">Facing Direction:</span>
+                <span className="text-slate-600 block text-[11px]">Facing Direction:</span>
                 <span className="font-bold text-stone-800">{property.attributes?.facing || 'East'}</span>
               </div>
               <div>
-                <span className="text-stone-400 block text-[11px]">Age of Property:</span>
+                <span className="text-slate-600 block text-[11px]">Age of Property:</span>
                 <span className="font-bold text-stone-800">{property.attributes?.age_of_property || 'New'}</span>
               </div>
               <div>
-                <span className="text-stone-400 block text-[11px]">Possession / Available:</span>
+                <span className="text-slate-600 block text-[11px]">Possession / Available:</span>
                 <span className="font-bold text-stone-800">
                   {property.attributes?.available_from || 'Immediate'}
                 </span>
@@ -319,7 +319,7 @@ export default function PropertyDetailPage() {
               </h3>
               {property.location?.hide_exact_address && (
                 <div className="flex items-center gap-1 text-[11px] font-semibold text-stone-500 bg-stone-100 px-2.5 py-1 rounded-full">
-                  <Lock className="w-3 h-3 text-stone-400" />
+                  <Lock className="w-3 h-3 text-slate-600" />
                   <span>Approximate Map Radius (Privacy Enabled)</span>
                 </div>
               )}
@@ -350,12 +350,12 @@ export default function PropertyDetailPage() {
         {/* Right Column: Sticky Pricing & Lister Contact Card */}
         <div className="lg:col-span-4 sticky top-24 space-y-6">
           {/* Price Box */}
-          <div className="bg-white p-6 rounded-3xl border border-stone-200 shadow-xl space-y-5">
+          <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-[var(--shadow)] space-y-5">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
                 {isRent ? 'Expected Monthly Rent' : 'Expected Asking Price'}
               </span>
-              <div className="text-3xl font-black text-brand-800 tracking-tight">
+              <div className="text-3xl font-semibold text-brand-800 tracking-tight">
                 {priceDisplay}
               </div>
               {pricePerSqFt && (
@@ -389,7 +389,7 @@ export default function PropertyDetailPage() {
             <div className="space-y-2.5 pt-2">
               <button
                 onClick={() => setIsInquiryModalOpen(true)}
-                className="w-full py-3.5 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold tracking-wide uppercase shadow-md transition"
+                className="w-full py-3.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold tracking-wide uppercase shadow-md transition"
               >
                 Send Inquiry &amp; Request Visit
               </button>
@@ -398,7 +398,7 @@ export default function PropertyDetailPage() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-sm transition"
+                className="w-full py-3 bg-[var(--sage)] hover:bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-sm transition"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Chat on WhatsApp</span>
@@ -415,7 +415,7 @@ export default function PropertyDetailPage() {
 
             {/* Lister Identity Card */}
             <div className="pt-4 border-t border-stone-100 flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-brand-800 text-white flex items-center justify-center font-bold text-sm shadow-inner shrink-0">
+              <div className="w-11 h-11 rounded-full bg-[var(--mint)] text-[var(--action)] flex items-center justify-center font-bold text-sm shadow-inner shrink-0">
                 {property.lister?.full_name.substring(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
@@ -439,7 +439,7 @@ export default function PropertyDetailPage() {
 
       {/* 4. SIMILAR LISTINGS */}
       <section className="pt-10 border-t border-stone-200">
-        <h3 className="text-xl font-black text-stone-900 mb-6">Similar Properties You May Like</h3>
+        <h3 className="text-xl font-semibold text-stone-900 mb-6">Similar Properties You May Like</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {similarListings.map((sim) => (
             <PropertyCard key={sim.id} property={sim} />

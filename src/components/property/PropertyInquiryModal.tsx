@@ -92,7 +92,7 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
           </p>
           <button
             onClick={onClose}
-            className="mt-4 px-6 py-2.5 bg-brand-800 text-white rounded-xl text-xs font-bold hover:bg-brand-700 transition"
+            className="mt-4 px-6 py-2.5 bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold hover:bg-[var(--sage)] transition"
           >
             Done
           </button>
@@ -117,8 +117,8 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
           )}
 
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Your Full Name</label>
-            <input
+            <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-your-full-name">Your Full Name</label>
+            <input id="propertyinquirymodal-your-full-name"
               type="text"
               required
               value={name}
@@ -130,8 +130,8 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Mobile Number (India)</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-mobile-number-india">Mobile Number (India)</label>
+              <input id="propertyinquirymodal-mobile-number-india"
                 type="tel"
                 required
                 value={phone}
@@ -142,8 +142,8 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">Email (Optional)</label>
-              <input
+              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-email-optional">Email (Optional)</label>
+              <input id="propertyinquirymodal-email-optional"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -169,8 +169,8 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Message</label>
-            <textarea
+            <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="propertyinquirymodal-message">Message</label>
+            <textarea id="propertyinquirymodal-message"
               rows={3}
               required
               value={message}
@@ -182,7 +182,7 @@ export function PropertyInquiryModal({ property, isOpen, onClose }: PropertyInqu
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
             <span>{isSubmitting ? 'Sending Inquiry...' : 'Submit Inquiry & Request Visit'}</span>
