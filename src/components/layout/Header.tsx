@@ -52,9 +52,9 @@ export function Header({ forcedMode }: { forcedMode?: AppMode }) {
       <div className="page-shell flex h-16 items-center justify-between gap-2 md:h-[72px]">
         <Link
           href={isLister ? '/dashboard' : '/'}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xl font-bold tracking-tight text-[var(--heading)]"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-lg font-bold tracking-tight sm:gap-2 sm:text-xl text-[var(--heading)]"
         >
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--sage)] text-[var(--action)]">
+          <span className="grid h-8 w-8 place-items-center sm:h-10 sm:w-10 rounded-xl bg-[var(--sage)] text-[var(--action)]">
             <Building2 aria-hidden="true" size={21} strokeWidth={1.7} />
           </span>
           Bhoomi
@@ -133,7 +133,8 @@ export function Header({ forcedMode }: { forcedMode?: AppMode }) {
               }`}
             >
               <Compass size={15} aria-hidden="true" className="hidden sm:inline" />
-              <span className="whitespace-nowrap">Find a Property</span>
+              <span className="sm:hidden" aria-hidden="true">Find</span>
+              <span className="sr-only whitespace-nowrap sm:not-sr-only">Find a Property</span>
             </Link>
             <Link
               href="/dashboard"
@@ -146,7 +147,8 @@ export function Header({ forcedMode }: { forcedMode?: AppMode }) {
               }`}
             >
               <Plus size={15} aria-hidden="true" className="hidden sm:inline" />
-              <span className="whitespace-nowrap">List a Property</span>
+              <span className="sm:hidden" aria-hidden="true">List</span>
+              <span className="sr-only whitespace-nowrap sm:not-sr-only">List a Property</span>
             </Link>
           </div>
 
@@ -171,7 +173,7 @@ export function Header({ forcedMode }: { forcedMode?: AppMode }) {
               trigger={
                 <>
                   <UserRound size={18} aria-hidden="true" />
-                  <ChevronDown size={14} aria-hidden="true" />
+                  <ChevronDown size={14} aria-hidden="true" className="hidden sm:inline" />
                 </>
               }
             >

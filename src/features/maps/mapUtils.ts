@@ -35,22 +35,13 @@ export function clusterPropertiesByGrid(properties: Property[], zoom: number): M
       Number.isFinite(p.location.longitude)
   );
 
-  // At high zoom (>= 14), show individual property markers without clustering.
-  if (zoom >= 14) {
-    return valid.map((p) => ({
-      id: p.id,
-      latitude: p.location!.latitude,
-      longitude: p.location!.longitude,
-      properties: [p],
-    }));
-  }
-
-  const cellSizeDeg = zoom <= 6 ? 2.0 : zoom <= 9 ? 0.5 : zoom <= 11 ? 0.15 : 0.04;
+  // Keep identical public coordinates grouped at high zoom so no marker is hidden.
+  const cellSizeDeg = zoom >= 14 ? null : zoom <= 6 ? 2 : zoom <= 9 ? 0.5 : zoom <= 11 ? 0.15 : 0.04;
   const buckets = new Map<string, Property[]>();
 
   for (const prop of valid) {
-    const latKey = Math.floor(prop.location!.latitude / cellSizeDeg);
-    const lngKey = Math.floor(prop.location!.longitude / cellSizeDeg);
+    const latKey = cellSizeDeg ? Math.floor(prop.location!.latitude / cellSizeDeg) : prop.location!.latitude;
+    const lngKey = cellSizeDeg ? Math.floor(prop.location!.longitude / cellSizeDeg) : prop.location!.longitude;
     const key = `${latKey}:${lngKey}`;
     const list = buckets.get(key) ?? [];
     list.push(prop);
@@ -76,55 +67,14 @@ export function externalDirectionsUrl(latitude: number, longitude: number): stri
   return `https://www.openstreetmap.org/directions?to=${encodeURIComponent(`${latitude},${longitude}`)}`;
 }
 
-const geocodeCache = new Map<string, { lat: number; lng: number } | null>();
-let lastGeocodeAt = 0;
-
-/**
- * Policy-compliant optional Nominatim geocoder:
- * - Explicit submit only (never autocomplete)
- * - In-memory cache + >= 1.1s request spacing
- * - Graceful null fallback if unavailable
- */
-export async function geocodeLocationOnce(query: string): Promise<{ lat: number; lng: number } | null> {
-  const normalized = query.trim().toLowerCase();
-  if (normalized.length < 3) return null;
-  if (geocodeCache.has(normalized)) {
-    return geocodeCache.get(normalized) ?? null;
-  }
-
-  const now = Date.now();
-  const waitMs = Math.max(0, 1100 - (now - lastGeocodeAt));
-  if (waitMs > 0) {
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-  }
-  lastGeocodeAt = Date.now();
-
-  try {
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(query.trim())}`;
-    const res = await fetch(url, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) {
-      geocodeCache.set(normalized, null);
-      return null;
-    }
-    const rows = (await res.json()) as { lat?: string; lon?: string }[];
-    const first = rows?.[0];
-    if (!first?.lat || !first?.lon) {
-      geocodeCache.set(normalized, null);
-      return null;
-    }
-    const result = {
-      lat: Number(Number(first.lat).toFixed(6)),
-      lng: Number(Number(first.lon).toFixed(6)),
-    };
-    if (!Number.isFinite(result.lat) || !Number.isFinite(result.lng)) {
-      geocodeCache.set(normalized, null);
-      return null;
-    }
-    geocodeCache.set(normalized, result);
-    return result;
-  } catch {
-    return null;
-  }
+export function mapViewportBounds(bounds: {
+  getNorth(): number; getSouth(): number; getEast(): number; getWest(): number;
+}) {
+  const clamp = (value: number, limit: number) => Number(Math.max(-limit, Math.min(limit, value)).toFixed(4));
+  const west = bounds.getWest();
+  const east = bounds.getEast();
+  // A viewport crossing the date line cannot fit a single backend east/west interval.
+  const wraps = west < -180 || east > 180;
+  return { north: clamp(bounds.getNorth(), 90), south: clamp(bounds.getSouth(), 90),
+    west: wraps ? -180 : clamp(west, 180), east: wraps ? 180 : clamp(east, 180) };
 }

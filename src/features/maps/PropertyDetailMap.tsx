@@ -28,6 +28,7 @@ export function PropertyDetailMap({
   useEffect(() => {
     let active = true;
     let resizeObserver: ResizeObserver | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function init() {
       if (!containerRef.current || mapRef.current) return;
@@ -52,7 +53,7 @@ export function PropertyDetailMap({
       if (hideExactAddress) {
         leaflet
           .circle([latitude, longitude], {
-            radius: 650,
+            radius: 800,
             color: '#173f35',
             fillColor: '#c6ddd4',
             fillOpacity: 0.35,
@@ -77,13 +78,14 @@ export function PropertyDetailMap({
         });
         resizeObserver.observe(containerRef.current);
       }
-      setTimeout(() => map.invalidateSize({ animate: false }), 100);
+      resizeTimer = setTimeout(() => map.invalidateSize({ animate: false }), 100);
     }
 
     void init();
 
     return () => {
       active = false;
+      clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       if (mapRef.current) {
         mapRef.current.remove();
@@ -95,7 +97,7 @@ export function PropertyDetailMap({
   return (
     <div className="space-y-3">
       <div className="relative h-64 w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)]">
-        <div ref={containerRef} className="h-full w-full" />
+        <div ref={containerRef} className="relative z-0 h-full w-full" />
         {tileError && (
           <div className="absolute inset-x-3 bottom-3 z-[400] rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
             Map tiles unavailable. Approximate coordinates: {latitude.toFixed(2)}, {longitude.toFixed(2)}
@@ -120,7 +122,7 @@ export function PropertyDetailMap({
             rel="noopener noreferrer"
             className="ui-button ui-button-secondary !min-h-9 !px-3 text-xs"
           >
-            <ExternalLink size={13} aria-hidden="true" /> Get Directions
+            <ExternalLink size={13} aria-hidden="true" /> Directions to vicinity
           </a>
         )}
       </div>

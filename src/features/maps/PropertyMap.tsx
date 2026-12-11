@@ -8,7 +8,7 @@ import { LocateFixed, MapPin, RefreshCw, Search, X } from 'lucide-react';
 import { mapAttribution, mapTileUrl } from '@/lib/config/public';
 import { formatIndianPrice } from '@/lib/formatters';
 import type { Property } from '@/types';
-import { clusterPropertiesByGrid, formatMarkerPrice, haversineDistanceKm } from './mapUtils';
+import { clusterPropertiesByGrid, formatMarkerPrice, mapViewportBounds } from './mapUtils';
 
 export interface MapBounds {
   north: number;
@@ -22,6 +22,9 @@ interface PropertyMapProps {
   highlightedPropertyId: string | null;
   onSelectProperty?: (property: Property) => void;
   onBoundsChange?: (bounds: MapBounds) => void;
+  nearby: { coordinates: [number, number]; radius: number } | null;
+  onNearbyChange: (nearby: { coordinates: [number, number]; radius: number } | null) => void;
+  viewport: React.MutableRefObject<{ center: [number, number]; zoom: number } | null>;
   center?: [number, number];
   zoom?: number;
   className?: string;
@@ -32,6 +35,9 @@ export function PropertyMap({
   highlightedPropertyId,
   onSelectProperty,
   onBoundsChange,
+  nearby,
+  onNearbyChange,
+  viewport,
   center = [20.5937, 78.9629],
   zoom = 5,
   className = 'h-full w-full',
@@ -47,31 +53,23 @@ export function PropertyMap({
     onSelectRef.current = onSelectProperty;
   }, [onSelectProperty]);
 
+  const [mapReady, setMapReady] = useState(false);
   const [currentZoom, setCurrentZoom] = useState(zoom);
-  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedProperty = properties.find((item) => item.id === selectedId);
   const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
   const [tileError, setTileError] = useState(false);
-  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(0);
+  const userLocation = nearby?.coordinates;
+  const radiusKm = nearby?.radius ?? 0;
   const [locationNotice, setLocationNotice] = useState('');
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const touchStartYRef = useRef<number | null>(null);
-
-  // Filter properties by active radius around user location if enabled
-  const visibleProperties =
-    userLocation && radiusKm > 0
-      ? properties.filter((p) => {
-          const lat = p.location?.latitude;
-          const lng = p.location?.longitude;
-          if (typeof lat !== 'number' || typeof lng !== 'number') return false;
-          return haversineDistanceKm(userLocation[0], userLocation[1], lat, lng) <= radiusKm;
-        })
-      : properties;
 
   // Initialize Leaflet map client-side
   useEffect(() => {
     let active = true;
     let resizeObserver: ResizeObserver | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function init() {
       if (!containerRef.current || mapRef.current) return;
@@ -79,11 +77,16 @@ export function PropertyMap({
       if (!active || !containerRef.current) return;
 
       leafletRef.current = leaflet;
+      const previousViewport = viewport.current;
       const map = leaflet.map(containerRef.current, {
-        center,
-        zoom,
-        zoomControl: true,
+        center: previousViewport?.center ?? center,
+        zoom: previousViewport?.zoom ?? zoom,
+        zoomControl: false,
       });
+
+      leaflet.control.zoom({ position: 'bottomleft' }).addTo(map);
+      hasFittedInitialRef.current = Boolean(previousViewport);
+      setCurrentZoom(map.getZoom());
 
       const tiles = leaflet.tileLayer(mapTileUrl, {
         attribution: mapAttribution,
@@ -100,6 +103,7 @@ export function PropertyMap({
       const group = leaflet.layerGroup().addTo(map);
       mapRef.current = map;
       layerGroupRef.current = group;
+      setMapReady(true);
 
       map.on('zoomend', () => {
         if (!active) return;
@@ -107,14 +111,10 @@ export function PropertyMap({
       });
 
       map.on('moveend', () => {
-        if (!active || !onBoundsChange) return;
-        const b = map.getBounds();
-        setPendingBounds({
-          north: Number(b.getNorth().toFixed(4)),
-          south: Number(b.getSouth().toFixed(4)),
-          east: Number(b.getEast().toFixed(4)),
-          west: Number(b.getWest().toFixed(4)),
-        });
+        if (!active) return;
+        const position = map.getCenter();
+        viewport.current = { center: [position.lat, position.lng], zoom: map.getZoom() };
+        if (onBoundsChange) setPendingBounds(mapViewportBounds(map.getBounds()));
       });
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -124,13 +124,14 @@ export function PropertyMap({
         resizeObserver.observe(containerRef.current);
       }
 
-      setTimeout(() => map.invalidateSize({ animate: false }), 100);
+      resizeTimer = setTimeout(() => map.invalidateSize({ animate: false }), 100);
     }
 
     void init();
 
     return () => {
       active = false;
+      clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       if (mapRef.current) {
         mapRef.current.remove();
@@ -148,7 +149,7 @@ export function PropertyMap({
     const leaflet = leafletRef.current;
     if (!map || !leaflet || hasFittedInitialRef.current) return;
 
-    const coords = visibleProperties
+    const coords = properties
       .map((p) =>
         typeof p.location?.latitude === 'number' && typeof p.location?.longitude === 'number'
           ? ([p.location.latitude, p.location.longitude] as [number, number])
@@ -163,7 +164,7 @@ export function PropertyMap({
       map.fitBounds(leaflet.latLngBounds(coords), { padding: [40, 40], maxZoom: 14, animate: false });
       hasFittedInitialRef.current = true;
     }
-  }, [visibleProperties]);
+  }, [mapReady, properties]);
 
   // Render price markers & clusters
   useEffect(() => {
@@ -173,7 +174,13 @@ export function PropertyMap({
     if (!map || !leaflet || !group) return;
 
     group.clearLayers();
-    const clusters = clusterPropertiesByGrid(visibleProperties, currentZoom);
+    const clusters = clusterPropertiesByGrid(properties, currentZoom);
+
+    function select(property: Property) {
+      setSelectedId(property.id);
+      setSheetExpanded(false);
+      onSelectRef.current?.(property);
+    }
 
     for (const cluster of clusters) {
       if (cluster.properties.length === 1) {
@@ -190,12 +197,8 @@ export function PropertyMap({
           iconSize: [72, 28],
           iconAnchor: [36, 14],
         });
-        const marker = leaflet.marker([cluster.latitude, cluster.longitude], { icon });
-        marker.on('click', () => {
-          setSelectedProperty(prop);
-          setSheetExpanded(false);
-          onSelectRef.current?.(prop);
-        });
+        const marker = leaflet.marker([cluster.latitude, cluster.longitude], { icon, title: prop.title, alt: prop.title });
+        marker.on('click', () => select(prop));
         marker.addTo(group);
       } else {
         const count = cluster.properties.length;
@@ -205,14 +208,28 @@ export function PropertyMap({
           iconSize: [36, 36],
           iconAnchor: [18, 18],
         });
-        const marker = leaflet.marker([cluster.latitude, cluster.longitude], { icon });
+        const marker = leaflet.marker([cluster.latitude, cluster.longitude], { icon, title: `${count} properties`, alt: `${count} properties` });
         marker.on('click', () => {
-          map.setView([cluster.latitude, cluster.longitude], Math.min(16, map.getZoom() + 3));
+          if (map.getZoom() < 14) {
+            map.setView([cluster.latitude, cluster.longitude], Math.min(16, map.getZoom() + 3));
+            return;
+          }
+          const choices = document.createElement('div');
+          choices.className = 'max-h-40 overflow-auto';
+          for (const property of cluster.properties) {
+            const choice = document.createElement('button');
+            choice.type = 'button';
+            choice.className = 'block p-2 text-left font-semibold hover:underline';
+            choice.textContent = `${property.title} · ${formatMarkerPrice(property.price)}`;
+            choice.onclick = () => { map.closePopup(); select(property); };
+            choices.append(choice);
+          }
+          map.openPopup(choices, [cluster.latitude, cluster.longitude]);
         });
         marker.addTo(group);
       }
     }
-  }, [visibleProperties, currentZoom, highlightedPropertyId, selectedProperty?.id]);
+  }, [mapReady, properties, currentZoom, highlightedPropertyId, selectedProperty?.id]);
 
   // Draw radius circle around user location
   useEffect(() => {
@@ -236,7 +253,7 @@ export function PropertyMap({
         })
         .addTo(map);
     }
-  }, [userLocation, radiusKm]);
+  }, [mapReady, userLocation, radiusKm]);
 
   function handleLocateMe() {
     setLocationNotice('');
@@ -246,9 +263,9 @@ export function PropertyMap({
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setUserLocation(coords);
-        if (radiusKm === 0) setRadiusKm(5);
+        const coords: [number, number] = [Number(pos.coords.latitude.toFixed(2)), Number(pos.coords.longitude.toFixed(2))];
+        hasFittedInitialRef.current = true;
+        onNearbyChange({ coordinates: coords, radius: radiusKm || 5 });
         mapRef.current?.setView(coords, 13);
       },
       () => {
@@ -260,7 +277,7 @@ export function PropertyMap({
 
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] ${className}`}>
-      <div ref={containerRef} className="h-full w-full" />
+      <div ref={containerRef} className="relative z-0 h-full w-full" />
 
       {/* Top Map Controls */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex flex-wrap items-center justify-between gap-2">
@@ -278,7 +295,10 @@ export function PropertyMap({
             <select
               aria-label="Search radius"
               value={radiusKm}
-              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              onChange={(e) => {
+                const radius = Number(e.target.value);
+                onNearbyChange(radius ? { coordinates: userLocation, radius } : null);
+              }}
               className="min-h-9 rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs font-semibold text-[var(--heading)] shadow-sm"
             >
               <option value={0}>Any radius</option>
@@ -307,17 +327,17 @@ export function PropertyMap({
 
       {/* Notices (Location Denied / Tile Failure) */}
       {(locationNotice || tileError) && (
-        <div className="absolute inset-x-3 bottom-3 z-[400] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
+        <div className="absolute inset-x-3 bottom-7 z-[400] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
           {locationNotice || 'Map tiles are temporarily slow or unavailable. Property pins and list search still work.'}
         </div>
       )}
 
       {/* Desktop Preview Card */}
       {selectedProperty && (
-        <div className="absolute bottom-4 left-4 z-[450] hidden w-80 overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-[var(--shadow-raised)] md:block">
+        <div className="absolute bottom-7 left-12 z-[450] hidden w-80 overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-[var(--shadow-raised)] md:block">
           <button
             type="button"
-            onClick={() => setSelectedProperty(null)}
+            onClick={() => setSelectedId(null)}
             aria-label="Close property preview"
             className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-[var(--heading)] shadow"
           >
@@ -372,13 +392,13 @@ export function PropertyMap({
             if (start !== null && end !== undefined) {
               if (end - start > 50) {
                 if (sheetExpanded) setSheetExpanded(false);
-                else setSelectedProperty(null);
+                else setSelectedId(null);
               } else if (start - end > 40) {
                 setSheetExpanded(true);
               }
             }
           }}
-          className="absolute inset-x-2 bottom-2 z-[450] rounded-2xl border border-[var(--border)] bg-white p-3 shadow-[var(--shadow-raised)] md:hidden"
+          className="absolute inset-x-2 bottom-7 z-[450] rounded-2xl border border-[var(--border)] bg-white p-3 shadow-[var(--shadow-raised)] md:hidden"
         >
           <div className="mb-2 flex items-center justify-between">
             <button
@@ -389,7 +409,7 @@ export function PropertyMap({
             />
             <button
               type="button"
-              onClick={() => setSelectedProperty(null)}
+              onClick={() => setSelectedId(null)}
               aria-label="Dismiss property preview"
               className="rounded-lg p-1 text-[var(--muted)]"
             >
@@ -435,7 +455,7 @@ export function PropertyMap({
         </div>
       )}
 
-      {visibleProperties.length === 0 && (
+      {properties.length === 0 && (
         <div className="pointer-events-none absolute bottom-4 right-4 z-[400] hidden items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white/95 px-3 py-1.5 text-xs text-[var(--muted)] shadow-sm sm:flex">
           <RefreshCw size={12} aria-hidden="true" />
           <span>Pan or adjust filters to discover properties</span>

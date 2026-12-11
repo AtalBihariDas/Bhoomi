@@ -6,7 +6,6 @@ import { LocateFixed, Search } from 'lucide-react';
 import { mapAttribution, mapTileUrl } from '@/lib/config/public';
 import { TOP_INDIAN_CITIES } from '@/lib/data/indianCities';
 import { Button, Input, Select } from '@/components/ui/primitives';
-import { geocodeLocationOnce } from './mapUtils';
 
 interface LocationPickerProps {
   latitude: number;
@@ -36,6 +35,7 @@ export function LocationPicker({
   useEffect(() => {
     let active = true;
     let resizeObserver: ResizeObserver | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
     async function init() {
       if (!containerRef.current || mapRef.current) return;
@@ -84,13 +84,14 @@ export function LocationPicker({
         });
         resizeObserver.observe(containerRef.current);
       }
-      setTimeout(() => map.invalidateSize({ animate: false }), 100);
+      resizeTimer = setTimeout(() => map.invalidateSize({ animate: false }), 100);
     }
 
     void init();
 
     return () => {
       active = false;
+      clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       if (mapRef.current) {
         mapRef.current.remove();
@@ -132,13 +133,23 @@ export function LocationPicker({
     if (!searchQuery.trim() || searching) return;
     setSearching(true);
     setNotice('');
-    const result = await geocodeLocationOnce(`${searchQuery.trim()}, ${city}`);
-    setSearching(false);
-    if (!result) {
-      setNotice('Could not locate that address via Nominatim. Click the map or enter coordinates manually.');
-      return;
+    try {
+      const response = await fetch('/api/geocode', {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ query: `${searchQuery.trim()}, ${city}` }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (!result.data) {
+        setNotice('No matching locality. Click the map or enter coordinates manually.');
+        return;
+      }
+      onChange(result.data.lat, result.data.lng);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not locate that locality. Place the pin manually.');
+    } finally {
+      setSearching(false);
     }
-    onChange(result.lat, result.lng);
   }
 
   return (
@@ -179,10 +190,10 @@ export function LocationPicker({
         ))}
       </Select>
 
-      {notice && <p className="text-xs text-amber-800">{notice}</p>}
+      {notice && <p role="status" className="text-xs text-amber-800">{notice}</p>}
 
       <div className="h-64 w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--canvas)]">
-        <div ref={containerRef} className="h-full w-full" />
+        <div ref={containerRef} className="relative z-0 h-full w-full" />
       </div>
       <p className="text-xs text-[var(--muted)]">
         Click anywhere on the map or drag the pin to set the property location.

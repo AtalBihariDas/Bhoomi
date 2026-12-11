@@ -73,7 +73,12 @@ BEGIN
     OR public.bhoomi_search('{"query":"SQL test home","south":18.56,"north":18.56,"west":73.81,"east":73.81}')->>'total' <> '0' THEN
     RAISE EXCEPTION 'City, transaction type, price, or rounded bounds filtering failed';
   END IF;
-  IF result IS NULL OR result->'data'->'location' ? 'address_line'
+  IF public.bhoomi_search('{"query":"SQL test home","nearLat":18.57,"nearLng":73.81,"nearRadiusKm":1}')->>'total' <> '1'
+    OR public.bhoomi_search('{"query":"SQL test home","nearLat":18.55,"nearLng":73.81,"nearRadiusKm":1}')->>'total' <> '0'
+    OR public.bhoomi_search('{"query":"SQL test home","collegeLat":18.56712,"collegeLng":73.81001,"maxDistanceKm":0.1}')->>'total' <> '0' THEN
+    RAISE EXCEPTION 'Radius filters did not use the redacted public point';
+  END IF;
+  IF result IS NULL OR result->'data'->'location'->>'address_line' IS NOT NULL
     OR result->'data' ? 'lister_id' OR result->'data'->'location'->>'latitude' <> '18.57'
     OR jsonb_array_length(result->'versions')<>0 OR search->>'total'<>'1' THEN
     RAISE EXCEPTION 'Public listing projection failed: %', result;
@@ -174,8 +179,12 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','b0000000-0000-4000-8000-000000000001',true);
 SELECT set_config('bhoomi.upload_test',public.bhoomi_upload_path('webp'),true);
 INSERT INTO storage.objects(bucket_id,name) VALUES('property-images',current_setting('bhoomi.upload_test'));
+DO $$ BEGIN
+  IF NOT public.bhoomi_reserve_geocode() THEN RAISE EXCEPTION 'Initial geocoder lease denied'; END IF;
+END $$;
 SELECT set_config('request.jwt.claim.sub','b0000000-0000-4000-8000-000000000002',true);
 DO $$ BEGIN
+  IF public.bhoomi_reserve_geocode() THEN RAISE EXCEPTION 'Geocoder lease was not shared across accounts'; END IF;
   IF EXISTS (SELECT FROM storage.objects WHERE name=current_setting('bhoomi.upload_test')) THEN
     RAISE EXCEPTION 'Private image accessible to another account';
   END IF;

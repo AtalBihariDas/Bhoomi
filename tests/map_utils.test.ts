@@ -4,6 +4,7 @@ import {
   externalDirectionsUrl,
   formatMarkerPrice,
   haversineDistanceKm,
+  mapViewportBounds,
 } from '@/features/maps/mapUtils';
 import type { Property } from '@/types';
 
@@ -66,6 +67,16 @@ describe('Leaflet map utilities', () => {
 
     const expanded = clusterPropertiesByGrid(props, 15);
     expect(expanded.length).toBe(2);
+  });
+
+  it('keeps co-located public pins selectable at high zoom', () => {
+    const clusters = clusterPropertiesByGrid([makeProp('1', 12.97, 77.59, 1), makeProp('2', 12.97, 77.59, 2)], 17);
+    expect(clusters.map((cluster) => cluster.properties.length)).toEqual([2]);
+  });
+
+  it('keeps bounds within the backend coordinate range', () => {
+    expect(mapViewportBounds({ getNorth: () => 95, getSouth: () => -91, getEast: () => 181, getWest: () => 160 }))
+      .toEqual({ north: 90, south: -90, east: 180, west: -180 });
   });
 
   it('builds OpenStreetMap directions URL without paid routing APIs', () => {

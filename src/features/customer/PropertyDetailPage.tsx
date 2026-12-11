@@ -342,13 +342,13 @@ export default function PropertyDetailPage() {
               )}
             </div>
 
-            <PropertyDetailMap
-              latitude={property.location?.latitude || 20.5937}
-              longitude={property.location?.longitude || 78.9629}
+            {property.location ? <PropertyDetailMap
+              latitude={property.location.latitude}
+              longitude={property.location.longitude}
               locality={property.location?.locality || ''}
               city={property.location?.city || ''}
-              hideExactAddress={Boolean(property.location?.hide_exact_address)}
-            />
+              hideExactAddress={Boolean(property.location.hide_exact_address)}
+            /> : <p className="text-sm">Location unavailable.</p>}
           </div>
         </div>
 
