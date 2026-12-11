@@ -1,0 +1,963 @@
+'use client';
+
+// ==============================================================================
+// BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
+// Multi-Step Property Listing Wizard with Draft Saving & Moderation Queue
+// ==============================================================================
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth/context';
+import {
+  TransactionType,
+  PropertyCategory,
+  FurnishingStatus,
+  SellerType,
+  AreaUnit,
+  PropertyMedia,
+} from '@/types';
+import { TOP_INDIAN_CITIES, ALL_INDIAN_STATES, AMENITIES_LIST } from '@/lib/data/indianCities';
+import { formatIndianPrice } from '@/lib/formatters';
+import {
+  Building2,
+  MapPin,
+  Compass,
+  DollarSign,
+  CheckSquare,
+  Image as ImageIcon,
+  ShieldCheck,
+  Eye,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  Save,
+  Lock,
+} from 'lucide-react';
+import Link from 'next/link';
+import { GoogleLocationPicker } from './GoogleLocationPicker';
+
+export function ListingWizard() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [currentStep, setCurrentStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionSuccess, setSubmissionSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // Form State
+  const [transactionType, setTransactionType] = useState<TransactionType>('buy');
+  const [category, setCategory] = useState<PropertyCategory>('apartment');
+  const [sellerType, setSellerType] = useState<SellerType>(user?.seller_type || 'owner');
+
+  // Location State
+  const [state, setState] = useState('Maharashtra');
+  const [city, setCity] = useState('Mumbai');
+  const [locality, setLocality] = useState('');
+  const [subLocality, setSubLocality] = useState('');
+  const [societyName, setSocietyName] = useState('');
+  const [pinCode, setPinCode] = useState('');
+  const [landmark, setLandmark] = useState('');
+  const [addressLine, setAddressLine] = useState('');
+  const [latitude, setLatitude] = useState(19.076);
+  const [longitude, setLongitude] = useState(72.8777);
+  const [hideExactAddress, setHideExactAddress] = useState(true);
+
+  // Specifications
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [bedrooms, setBedrooms] = useState(2);
+  const [bathrooms, setBathrooms] = useState(2);
+  const [balconies, setBalconies] = useState(1);
+  const [carpetArea, setCarpetArea] = useState(1150);
+  const [superBuiltUpArea, setSuperBuiltUpArea] = useState(1450);
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sq_ft');
+  const [furnishing, setFurnishing] = useState<FurnishingStatus>('semi_furnished');
+  const [floorNumber, setFloorNumber] = useState(5);
+  const [totalFloors, setTotalFloors] = useState(15);
+  const [facing, setFacing] = useState('East');
+  const [ageOfProperty, setAgeOfProperty] = useState('1-3 years');
+  const [reraId, setReraId] = useState('');
+
+  // Financials
+  const [price, setPrice] = useState(15000000); // 1.5 Cr default
+  const [maintenanceCharge, setMaintenanceCharge] = useState(5000);
+  const [securityDeposit, setSecurityDeposit] = useState(0);
+  const [isNegotiable, setIsNegotiable] = useState(true);
+
+  // Amenities
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
+    'Lift',
+    'Power Backup',
+    '24x7 Security',
+    'Covered Parking',
+  ]);
+
+  // Photos
+  const [mediaList, setMediaList] = useState<PropertyMedia[]>([
+    {
+      id: 'm-1',
+      property_id: '',
+      media_type: 'image',
+      url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&auto=format&fit=crop&q=80',
+      caption: 'Main Living Room with Balcony',
+      sort_order: 1,
+      is_cover: true,
+    },
+    {
+      id: 'm-2',
+      property_id: '',
+      media_type: 'image',
+      url: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?w=1200&auto=format&fit=crop&q=80',
+      caption: 'Master Bedroom',
+      sort_order: 2,
+      is_cover: false,
+    },
+  ]);
+  const [newPhotoUrl, setNewPhotoUrl] = useState('');
+
+  const toggleAmenity = (name: string) => {
+    setSelectedAmenities((prev) =>
+      prev.includes(name) ? prev.filter((a) => a !== name) : [...prev, name]
+    );
+  };
+
+  const addPhoto = () => {
+    if (!newPhotoUrl.trim()) return;
+    const item: PropertyMedia = {
+      id: `img-${Date.now()}`,
+      property_id: '',
+      media_type: 'image',
+      url: newPhotoUrl.trim(),
+      caption: `Photo ${mediaList.length + 1}`,
+      sort_order: mediaList.length + 1,
+      is_cover: mediaList.length === 0,
+    };
+    setMediaList([...mediaList, item]);
+    setNewPhotoUrl('');
+  };
+
+  const steps = [
+    { num: 1, label: 'Intent & Category' },
+    { num: 2, label: 'Location' },
+    { num: 3, label: 'Coordinates' },
+    { num: 4, label: 'Specifications' },
+    { num: 5, label: 'Pricing' },
+    { num: 6, label: 'Amenities' },
+    { num: 7, label: 'Photos' },
+    { num: 8, label: 'Review & Submit' },
+  ];
+
+  const handleSaveOrSubmit = async (status: 'draft' | 'pending_review') => {
+    setErrorMessage('');
+
+    if (!user) {
+      setErrorMessage('Please sign in to save or submit a listing.');
+      return;
+    }
+
+    // Security check: Phone verification is MANDATORY before submitting for moderation
+    if (status === 'pending_review' && !user.phone_verified) {
+      setErrorMessage(
+        'Mandatory Phone Verification Required: You must verify your Indian phone number via OTP before your listing can be submitted to moderation.'
+      );
+      return;
+    }
+
+    if (!title.trim()) {
+      setErrorMessage('Please provide a property title.');
+      return;
+    }
+
+    if (!locality.trim() || !city.trim()) {
+      setErrorMessage('City and locality are mandatory.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const payload = {
+        lister_id: user.id,
+        title,
+        description: description || `${bedrooms} BHK ${category} in ${locality}, ${city}`,
+        transaction_type: transactionType,
+        property_category: category,
+        seller_type: sellerType,
+        price,
+        maintenance_charge: maintenanceCharge,
+        security_deposit: securityDeposit,
+        is_negotiable: isNegotiable,
+        status,
+        location: {
+          state,
+          city,
+          locality,
+          sub_locality: subLocality,
+          project_society_name: societyName,
+          pin_code: pinCode || '400001',
+          landmark,
+          address_line: addressLine || `${societyName}, ${locality}, ${city}`,
+          latitude,
+          longitude,
+          hide_exact_address: hideExactAddress,
+        },
+        attributes: {
+          bedrooms,
+          bathrooms,
+          balconies,
+          carpet_area: carpetArea,
+          super_built_up_area: superBuiltUpArea,
+          area_unit: areaUnit,
+          furnishing_status: furnishing,
+          floor_number: floorNumber,
+          total_floors: totalFloors,
+          facing,
+          age_of_property: ageOfProperty,
+          rera_id: reraId || undefined,
+          amenities: selectedAmenities,
+          utilities: ['24x7 Water Supply', 'High-Speed Internet Cable'],
+        },
+        media: mediaList,
+      };
+
+      const res = await fetch('/api/properties', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': user.id,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save property listing.');
+      }
+
+      setSubmissionSuccess(true);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Error occurred during submission.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (submissionSuccess) {
+    return (
+      <div className="max-w-2xl mx-auto my-12 p-8 bg-white rounded-3xl border border-stone-200 shadow-xl text-center space-y-5">
+        <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+          <CheckCircle2 className="w-10 h-10" />
+        </div>
+        <h2 className="text-2xl font-black text-stone-900">Listing Queued for Review!</h2>
+        <p className="text-stone-600 text-sm leading-relaxed max-w-lg mx-auto">
+          Your property has been registered and placed in the moderation review queue.
+          Our compliance team verifies RERA details and coordinate accuracy. You can monitor its approval status
+          and inquiries in your <strong>Lister Dashboard</strong>.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+          <Link
+            href="/dashboard"
+            className="px-6 py-2.5 bg-brand-800 text-white rounded-xl text-xs font-bold hover:bg-brand-700 transition"
+          >
+            Go to My Dashboard
+          </Link>
+          <Link
+            href="/properties"
+            className="px-6 py-2.5 bg-stone-100 text-stone-700 rounded-xl text-xs font-bold hover:bg-stone-200 transition"
+          >
+            Browse Marketplace
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto my-8 px-4 sm:px-6">
+      {/* Wizard Header */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+              Pan-India Real Estate Exchange
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
+              List Your Property
+            </h1>
+          </div>
+          <button
+            onClick={() => handleSaveOrSubmit('draft')}
+            disabled={isSubmitting}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 hover:bg-stone-100 transition"
+          >
+            <Save className="w-4 h-4 text-stone-500" />
+            <span>Save Draft</span>
+          </button>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="mt-6">
+          <div className="flex justify-between text-[11px] font-bold text-stone-500 mb-1.5">
+            <span>
+              Step {currentStep} of {steps.length}: {steps[currentStep - 1].label}
+            </span>
+            <span>{Math.round((currentStep / steps.length) * 100)}% Completed</span>
+          </div>
+          <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+            <div
+              className="bg-brand-800 h-full transition-all duration-300 rounded-full"
+              style={{ width: `${(currentStep / steps.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Error Alert */}
+      {errorMessage && (
+        <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-bold">Action Required:</div>
+            <div>{errorMessage}</div>
+            {!user?.phone_verified && (
+              <Link
+                href="/auth/verify-phone"
+                className="inline-block mt-1 underline font-black text-rose-900"
+              >
+                Click here to complete phone verification &rarr;
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Wizard Step Container */}
+      <div className="bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8 space-y-6">
+        {/* STEP 1: Intent & Category */}
+        {currentStep === 1 && (
+          <div className="space-y-6">
+            <h2 className="text-lg font-bold text-stone-900">1. What are you listing today?</h2>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-2">Transaction Type</label>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: 'Sell Property', val: 'buy' },
+                  { label: 'Rent Out', val: 'rent' },
+                  { label: 'Commercial Lease', val: 'lease' },
+                ].map((t) => (
+                  <button
+                    key={t.val}
+                    type="button"
+                    onClick={() => setTransactionType(t.val as TransactionType)}
+                    className={`py-3 px-4 rounded-2xl text-xs font-bold border text-center transition ${
+                      transactionType === t.val
+                        ? 'bg-brand-800 text-white border-brand-800 shadow-sm'
+                        : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-2">Property Category</label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {[
+                  { label: 'Apartment / Flat', val: 'apartment' },
+                  { label: 'Independent Villa', val: 'villa' },
+                  { label: 'Residential Plot / Land', val: 'plot_land' },
+                  { label: 'Commercial Office Space', val: 'commercial_office' },
+                  { label: 'Commercial Shop / Retail', val: 'commercial_shop' },
+                  { label: 'Luxury Penthouse', val: 'penthouse' },
+                ].map((c) => (
+                  <button
+                    key={c.val}
+                    type="button"
+                    onClick={() => setCategory(c.val as PropertyCategory)}
+                    className={`py-3 px-3 rounded-2xl text-xs font-semibold border text-center transition ${
+                      category === c.val
+                        ? 'bg-brand-800 text-white border-brand-800 shadow-sm'
+                        : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-2">You are listing as:</label>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: 'Property Owner', val: 'owner' },
+                  { label: 'RERA Certified Agent', val: 'agent' },
+                  { label: 'Builder / Developer', val: 'builder' },
+                ].map((s) => (
+                  <button
+                    key={s.val}
+                    type="button"
+                    onClick={() => setSellerType(s.val as SellerType)}
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-semibold border text-center transition ${
+                      sellerType === s.val
+                        ? 'bg-stone-900 text-white border-stone-900'
+                        : 'bg-stone-50 text-stone-700 border-stone-200'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: Location */}
+        {currentStep === 2 && (
+          <div className="space-y-5">
+            <h2 className="text-lg font-bold text-stone-900">2. Where is your property located?</h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">State / Union Territory</label>
+                <select
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-800"
+                >
+                  {ALL_INDIAN_STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">City</label>
+                <select
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-800"
+                >
+                  {TOP_INDIAN_CITIES.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Locality / Sector</label>
+                <input
+                  type="text"
+                  required
+                  value={locality}
+                  onChange={(e) => setLocality(e.target.value)}
+                  placeholder="e.g. Bandra West / Whitefield / Cyber City"
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Sub-Locality / Street</label>
+                <input
+                  type="text"
+                  value={subLocality}
+                  onChange={(e) => setSubLocality(e.target.value)}
+                  placeholder="e.g. Perry Cross Road / Sector 24"
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Society / Project / Building Name</label>
+                <input
+                  type="text"
+                  value={societyName}
+                  onChange={(e) => setSocietyName(e.target.value)}
+                  placeholder="e.g. Silver Sands Residences"
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">PIN Code (6 Digits)</label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={pinCode}
+                  onChange={(e) => setPinCode(e.target.value)}
+                  placeholder="e.g. 400050"
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">Full Address (Internal Record)</label>
+              <input
+                type="text"
+                value={addressLine}
+                onChange={(e) => setAddressLine(e.target.value)}
+                placeholder="Door/Flat No., Tower, Street address"
+                className="w-full text-xs p-3 rounded-xl border border-stone-200"
+              />
+            </div>
+
+            {/* Privacy Toggle */}
+            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-brand-700" />
+                  <span>Public Map Privacy Protection</span>
+                </div>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  Show approximate locality circle to visitors instead of exact doorstep coordinates.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={hideExactAddress}
+                onChange={(e) => setHideExactAddress(e.target.checked)}
+                className="w-4 h-4 accent-brand-800 rounded cursor-pointer"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3: Map Coordinates */}
+        {currentStep === 3 && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-stone-900">3. Map Coordinates Pinning</h2>
+            <p className="text-xs text-stone-500">
+              Pinpoint the geographic location of your property on Google Maps for PostGIS spatial searches and nearby buyer discovery.
+            </p>
+
+            <GoogleLocationPicker
+              latitude={latitude}
+              longitude={longitude}
+              city={city}
+              onChange={(newLat, newLng) => {
+                setLatitude(newLat);
+                setLongitude(newLng);
+              }}
+            />
+
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  value={latitude}
+                  onChange={(e) => setLatitude(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  value={longitude}
+                  onChange={(e) => setLongitude(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-brand-50/60 border border-brand-100 text-xs text-brand-900 flex items-center gap-2 font-medium">
+              <MapPin className="w-4 h-4 text-brand-700 shrink-0" />
+              <span>
+                Location confirmed for: <strong>{city}</strong> ({latitude.toFixed(6)}, {longitude.toFixed(6)})
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4: Specifications */}
+        {currentStep === 4 && (
+          <div className="space-y-5">
+            <h2 className="text-lg font-bold text-stone-900">4. Specifications &amp; Measurements</h2>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">Listing Headline / Title</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Spacious 3 BHK Sea-Facing Residence with Balcony"
+                className="w-full text-xs p-3 rounded-xl border border-stone-200 font-semibold text-stone-900"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Bedrooms</label>
+                <select
+                  value={bedrooms}
+                  onChange={(e) => setBedrooms(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  {[0, 1, 2, 3, 4, 5].map((b) => (
+                    <option key={b} value={b}>
+                      {b} BHK
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Bathrooms</label>
+                <select
+                  value={bathrooms}
+                  onChange={(e) => setBathrooms(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((b) => (
+                    <option key={b} value={b}>
+                      {b} Baths
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Balconies</label>
+                <select
+                  value={balconies}
+                  onChange={(e) => setBalconies(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  {[0, 1, 2, 3, 4].map((b) => (
+                    <option key={b} value={b}>
+                      {b} Balconies
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Carpet Area</label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    value={carpetArea}
+                    onChange={(e) => setCarpetArea(Number(e.target.value))}
+                    className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                  />
+                  <select
+                    value={areaUnit}
+                    onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
+                    className="text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 font-bold"
+                  >
+                    <option value="sq_ft">Sq. Ft</option>
+                    <option value="sq_yard">Sq. Yards (Gaj)</option>
+                    <option value="guntha">Guntha</option>
+                    <option value="acre">Acres</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Super Built-up Area</label>
+                <input
+                  type="number"
+                  value={superBuiltUpArea}
+                  onChange={(e) => setSuperBuiltUpArea(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Furnishing Status</label>
+                <select
+                  value={furnishing}
+                  onChange={(e) => setFurnishing(e.target.value as FurnishingStatus)}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  <option value="fully_furnished">Fully Furnished</option>
+                  <option value="semi_furnished">Semi-Furnished</option>
+                  <option value="unfurnished">Unfurnished</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Facing</label>
+                <select
+                  value={facing}
+                  onChange={(e) => setFacing(e.target.value)}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
+                >
+                  {['East', 'West', 'North', 'South', 'North-East', 'North-West'].map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">RERA Number (if applicable)</label>
+                <input
+                  type="text"
+                  value={reraId}
+                  onChange={(e) => setReraId(e.target.value)}
+                  placeholder="e.g. P51800009842"
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200 uppercase"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 5: Pricing */}
+        {currentStep === 5 && (
+          <div className="space-y-5">
+            <h2 className="text-lg font-bold text-stone-900">5. Pricing &amp; Financial Terms</h2>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                {transactionType === 'buy' ? 'Expected Sale Price (INR ₹)' : 'Expected Monthly Rent (INR ₹)'}
+              </label>
+              <input
+                type="number"
+                value={price}
+                onChange={(e) => setPrice(Number(e.target.value))}
+                className="w-full text-base font-black p-3.5 rounded-xl border border-stone-300 text-stone-900"
+              />
+              <div className="mt-2 text-xs font-bold text-emerald-800">
+                Formatted: {formatIndianPrice(price, { perMonth: transactionType !== 'buy' })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Monthly Maintenance (₹)</label>
+                <input
+                  type="number"
+                  value={maintenanceCharge}
+                  onChange={(e) => setMaintenanceCharge(Number(e.target.value))}
+                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                />
+              </div>
+
+              {transactionType !== 'buy' && (
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">Security Deposit (₹)</label>
+                  <input
+                    type="number"
+                    value={securityDeposit}
+                    onChange={(e) => setSecurityDeposit(Number(e.target.value))}
+                    className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                  />
+                </div>
+              )}
+            </div>
+
+            <label className="flex items-center gap-2 cursor-pointer pt-2">
+              <input
+                type="checkbox"
+                checked={isNegotiable}
+                onChange={(e) => setIsNegotiable(e.target.checked)}
+                className="w-4 h-4 accent-brand-800 rounded"
+              />
+              <span className="text-xs font-semibold text-stone-800">Price is negotiable</span>
+            </label>
+          </div>
+        )}
+
+        {/* STEP 6: Amenities */}
+        {currentStep === 6 && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-stone-900">6. Amenities &amp; Society Features</h2>
+            <p className="text-xs text-stone-500">
+              Select all available conveniences to help verified buyers find your property.
+            </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+              {AMENITIES_LIST.map((amenity) => {
+                const isSelected = selectedAmenities.includes(amenity);
+                return (
+                  <button
+                    key={amenity}
+                    type="button"
+                    onClick={() => toggleAmenity(amenity)}
+                    className={`p-3 rounded-xl text-xs font-semibold text-left border transition flex items-center justify-between ${
+                      isSelected
+                        ? 'bg-brand-50 text-brand-900 border-brand-700 font-bold'
+                        : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-300'
+                    }`}
+                  >
+                    <span>{amenity}</span>
+                    {isSelected && <CheckCircle2 className="w-4 h-4 text-brand-700" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 7: Photos */}
+        {currentStep === 7 && (
+          <div className="space-y-5">
+            <h2 className="text-lg font-bold text-stone-900">7. Property Photographs</h2>
+
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={newPhotoUrl}
+                onChange={(e) => setNewPhotoUrl(e.target.value)}
+                placeholder="Paste high-res image URL (e.g. Unsplash or Supabase Storage)"
+                className="w-full text-xs p-3 rounded-xl border border-stone-200"
+              />
+              <button
+                type="button"
+                onClick={addPhoto}
+                className="px-5 bg-stone-900 text-white rounded-xl text-xs font-bold hover:bg-stone-800 transition"
+              >
+                Add
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {mediaList.map((m, idx) => (
+                <div
+                  key={m.id || idx}
+                  className="relative aspect-[16/10] rounded-xl overflow-hidden border border-stone-200 group"
+                >
+                  <img src={m.url} alt={m.caption} className="w-full h-full object-cover" />
+                  <div className="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                    {m.is_cover ? 'Cover Photo' : `Photo ${idx + 1}`}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 8: Review & Submit */}
+        {currentStep === 8 && (
+          <div className="space-y-6">
+            <h2 className="text-lg font-bold text-stone-900">8. Review &amp; Submit for Moderation</h2>
+
+            {/* Lister Identity Badge */}
+            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-stone-500">Lister Identity</span>
+                <div className="text-sm font-bold text-stone-900">{user?.full_name}</div>
+                <div className="text-xs text-stone-500">{user?.email}</div>
+              </div>
+              <div>
+                {user?.phone_verified ? (
+                  <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 font-bold text-xs px-3 py-1 rounded-full">
+                    <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                    Phone Verified
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 font-bold text-xs px-3 py-1 rounded-full">
+                    <AlertCircle className="w-4 h-4 text-amber-700" />
+                    Phone Unverified
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Summary Grid */}
+            <div className="border border-stone-200 rounded-2xl divide-y divide-stone-100 text-xs">
+              <div className="p-3.5 flex justify-between">
+                <span className="text-stone-500">Listing Title:</span>
+                <span className="font-bold text-stone-900">{title}</span>
+              </div>
+              <div className="p-3.5 flex justify-between">
+                <span className="text-stone-500">Category &amp; Type:</span>
+                <span className="font-bold capitalize">
+                  {transactionType} • {category.replace('_', ' ')}
+                </span>
+              </div>
+              <div className="p-3.5 flex justify-between">
+                <span className="text-stone-500">Location:</span>
+                <span className="font-bold">
+                  {locality}, {city}, {state}
+                </span>
+              </div>
+              <div className="p-3.5 flex justify-between">
+                <span className="text-stone-500">Asking Price / Rent:</span>
+                <span className="font-bold text-brand-800 text-sm">
+                  {formatIndianPrice(price, { perMonth: transactionType !== 'buy' })}
+                </span>
+              </div>
+              <div className="p-3.5 flex justify-between">
+                <span className="text-stone-500">Area:</span>
+                <span className="font-bold">{carpetArea} sq.ft</span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-brand-50 border border-brand-100 text-xs text-brand-900 leading-relaxed space-y-1">
+              <div className="font-bold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-brand-800" />
+                Moderation Policy:
+              </div>
+              <p>
+                Every listing submitted to Bhoomi undergoes verification to eliminate fraud and maintain clean marketplace data.
+                Our moderation desk reviews the listing within 2 hours.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Wizard Controls Footer */}
+        <div className="pt-6 border-t border-stone-100 flex items-center justify-between">
+          {currentStep > 1 ? (
+            <button
+              type="button"
+              onClick={() => setCurrentStep(currentStep - 1)}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+          ) : (
+            <div />
+          )}
+
+          {currentStep < steps.length ? (
+            <button
+              type="button"
+              onClick={() => setCurrentStep(currentStep + 1)}
+              className="flex items-center gap-1.5 px-6 py-2.5 bg-brand-800 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+            >
+              <span>Continue</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleSaveOrSubmit('pending_review')}
+              disabled={isSubmitting}
+              className="flex items-center gap-1.5 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{isSubmitting ? 'Submitting...' : 'Submit Listing for Moderation'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
