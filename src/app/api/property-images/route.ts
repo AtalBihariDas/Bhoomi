@@ -1,5 +1,6 @@
 import sharp from 'sharp';
-import { ApiError, database, route, rpc, success } from '@/lib/api/http';
+import { z } from 'zod';
+import { ApiError, database, readJson, route, rpc, success } from '@/lib/api/http';
 
 const allowed = new Set(['image/jpeg','image/png','image/webp']);
 
@@ -35,4 +36,15 @@ export const POST = route(async (request: Request) => {
   const result = await db.storage.from('property-images').upload(storage_path,image,{contentType:'image/webp',upsert:false});
   if (result.error) throw new ApiError(400,'Image could not be uploaded.');
   return success({storage_path},201);
+});
+
+export const DELETE = route(async (request: Request) => {
+  const db = await database('member');
+  const { storage_path } = await readJson(
+    request,
+    z.object({ storage_path: z.string().regex(/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|webp)$/) })
+  );
+  const { error } = await db.storage.from('property-images').remove([storage_path]);
+  if (error) throw new ApiError(400, 'Could not remove image.');
+  return success({ removed: true });
 });

@@ -30,6 +30,7 @@ export const listingInput = z.object({
     state: text(100).min(1), city: text(100).min(1), locality: text(160).min(1),
     sub_locality: text(120).optional(), project_society_name: text(160).optional(),
     pin_code: z.string().regex(/^[1-9]\d{5}$/), landmark: text(160).optional(), address_line: text(300).optional(),
+    hide_exact_address: z.boolean().optional(),
     latitude, longitude,
   }),
   attributes: z.object({
@@ -39,6 +40,7 @@ export const listingInput = z.object({
     floor_number: z.number().int().min(-10).max(250).optional(), total_floors: count.optional(),
     facing: text(20).optional(), age_of_property: text(50).optional(), rera_id: text(80).optional(),
     amenities: z.array(text(80)).max(40).optional(),
+    utilities: z.array(text(80)).max(40).optional(),
     measurement_type: z.enum(['carpet','built_up','super_built_up','land']).optional(),
     regional_convention: z.enum(['standard','marla_225','marla_272_25']).optional(),
   }),
