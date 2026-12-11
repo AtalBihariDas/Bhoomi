@@ -149,6 +149,8 @@ function SearchResults() {
     chips.push({ key: 'category', label: `Type: ${filters.category.replace('_', ' ')}`, clear: () => setFilters({ ...filters, category: undefined }) });
   }
   if (filters.max_price) chips.push({ key: 'maxPrice', label: `Max ₹${filters.max_price.toLocaleString('en-IN')}`, clear: () => setFilters({ ...filters, max_price: undefined }) });
+  if (filters.max_monthly_rent !== undefined) chips.push({ key: 'maxMonthlyRent', label: `Max rent ₹${filters.max_monthly_rent.toLocaleString('en-IN')} / month`, clear: () => setFilters({ ...filters, max_monthly_rent: undefined }) });
+  if (filters.max_deposit !== undefined) chips.push({ key: 'maxDeposit', label: `Max deposit ₹${filters.max_deposit.toLocaleString('en-IN')}`, clear: () => setFilters({ ...filters, max_deposit: undefined }) });
   if (filters.min_area || filters.max_area) {
     chips.push({ key: 'area', label: `Area: ${filters.min_area ?? 0}–${filters.max_area ?? '∞'} sq.ft`, clear: () => setFilters({ ...filters, min_area: undefined, max_area: undefined }) });
   }

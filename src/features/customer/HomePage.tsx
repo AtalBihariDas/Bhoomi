@@ -229,7 +229,7 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <Link href="/tools" className="ui-card flex items-start gap-3 p-5 transition-shadow hover:shadow-[var(--shadow-raised)]">
+          <Link href="/tools?tool=emi" className="ui-card flex items-start gap-3 p-5 transition-shadow hover:shadow-[var(--shadow-raised)]">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--sage)] text-[var(--action)]">
               <Calculator size={19} aria-hidden="true" />
             </span>
@@ -238,7 +238,7 @@ export default function HomePage() {
               <p className="mt-1 text-sm text-[var(--muted)]">Estimate monthly loan payments and total interest.</p>
             </div>
           </Link>
-          <Link href="/tools" className="ui-card flex items-start gap-3 p-5 transition-shadow hover:shadow-[var(--shadow-raised)]">
+          <Link href="/tools?tool=affordability" className="ui-card flex items-start gap-3 p-5 transition-shadow hover:shadow-[var(--shadow-raised)]">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--sage)] text-[var(--action)]">
               <IndianRupee size={19} aria-hidden="true" />
             </span>
@@ -247,7 +247,7 @@ export default function HomePage() {
               <p className="mt-1 text-sm text-[var(--muted)]">Calculate your comfortable property budget from income.</p>
             </div>
           </Link>
-          <Link href="/tools" className="ui-card flex items-start gap-3 p-5 transition-shadow hover:shadow-[var(--shadow-raised)]">
+          <Link href="/tools?tool=area" className="ui-card flex items-start gap-3 p-5 transition-shadow hover:shadow-[var(--shadow-raised)]">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--sage)] text-[var(--action)]">
               <Ruler size={19} aria-hidden="true" />
             </span>

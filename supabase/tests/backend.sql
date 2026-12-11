@@ -23,10 +23,29 @@ SELECT set_config('bhoomi.test_listing',public.bhoomi_write_listing('{
  "attributes":{"carpet_area":900,"area_unit":"sq_ft"}
 }'::jsonb)->>'id',true);
 
+SELECT set_config('bhoomi.test_rental',public.bhoomi_write_listing('{
+ "title":"SQL regional rental","description":"Fictional regional unit fixture.","status":"pending_review","transaction_type":"rent",
+ "property_category":"plot_land","seller_type":"owner","price":1200,"rental_frequency":"week","security_deposit":30000,
+ "location":{"state":"Assam","city":"Guwahati","locality":"Example","pin_code":"781001","latitude":26.14,"longitude":91.74},
+ "attributes":{"carpet_area":1.234567,"area_unit":"katha","measurement_type":"land","regional_convention":"assam"}
+}'::jsonb)->>'id',true);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.bhoomi_write_listing('{
+     "title":"SQL invalid regional unit","description":"Testing regional validation.","status":"draft","transaction_type":"rent",
+     "property_category":"plot_land","seller_type":"owner","price":1200,
+     "location":{"state":"Assam","city":"Guwahati","locality":"Example","pin_code":"781001","latitude":26.14,"longitude":91.74},
+     "attributes":{"carpet_area":1,"area_unit":"katha","regional_convention":"up_pucca"}
+    }'::jsonb);
+    RAISE EXCEPTION 'Database accepted mismatched regional convention';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+
 SET LOCAL ROLE anon;
 SELECT set_config('request.jwt.claim.sub','',true);
 DO $$ BEGIN
-  IF public.bhoomi_listing_detail(current_setting('bhoomi.test_listing')) IS NOT NULL THEN
+  IF public.bhoomi_listing_detail(current_setting('bhoomi.test_listing')) IS NOT NULL
+    OR public.bhoomi_search(jsonb_build_object('ids',current_setting('bhoomi.test_listing')))->>'total' <> '0' THEN
     RAISE EXCEPTION 'Pending listing publicly visible';
   END IF;
   BEGIN
@@ -52,6 +71,8 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT public.bhoomi_change_status(current_setting('bhoomi.test_listing')::uuid,'published','Test approval',true) IS NOT NULL AS approved;
+SELECT public.bhoomi_change_status(current_setting('bhoomi.test_rental')::uuid,'published','Regional fixture',true) IS NOT NULL AS rental_approved;
+
 
 DO $$ BEGIN
   IF jsonb_array_length(public.bhoomi_duplicates(18.56712,73.81001,100000)) <> 1 THEN
@@ -66,6 +87,17 @@ DECLARE result jsonb; search jsonb;
 BEGIN
   result:=public.bhoomi_listing_detail(current_setting('bhoomi.test_listing'),true);
   search:=public.bhoomi_search('{"query":"SQL test home"}');
+  IF public.bhoomi_area_sqm_factor('sq_ft','marla_225') IS DISTINCT FROM 0.09290304::numeric
+    OR (public.bhoomi_listing_detail(current_setting('bhoomi.test_rental'))->'data'->'attributes'->>'carpet_area')::numeric <> 1.234567
+    OR (public.bhoomi_listing_detail(current_setting('bhoomi.test_rental'))->'data'->'attributes'->>'normalized_area_sqm')::numeric
+      <> 1.234567 * 2880 * 0.09290304
+    OR public.bhoomi_search('{"query":"SQL regional rental","minArea":3555,"maxArea":3556,"maxMonthlyRent":5200,"maxDeposit":30000}')->>'total' <> '1'
+    OR public.bhoomi_search('{"query":"SQL regional rental","maxMonthlyRent":5199}')->>'total' <> '0'
+    OR public.bhoomi_search('{"query":"SQL regional rental","maxDeposit":0}')->>'total' <> '0'
+    OR public.bhoomi_search('{"query":"SQL regional rental","maxArea":3555}')->>'total' <> '0' THEN
+    RAISE EXCEPTION 'Regional area, rent period or deposit filtering failed';
+  END IF;
+
   IF public.bhoomi_search('{"query":"SQL test home","city":"Pune","type":"buy","minPrice":100000,"maxPrice":100000,"south":18.57,"north":18.57,"west":73.81,"east":73.81}')->>'total' <> '1'
     OR public.bhoomi_search('{"query":"SQL test home","city":"Mumbai"}')->>'total' <> '0'
     OR public.bhoomi_search('{"query":"SQL test home","type":"rent"}')->>'total' <> '0'
@@ -79,6 +111,7 @@ BEGIN
     RAISE EXCEPTION 'Radius filters did not use the redacted public point';
   END IF;
   IF result IS NULL OR result->'data'->'location'->>'address_line' IS NOT NULL
+    OR public.bhoomi_search(jsonb_build_object('ids',current_setting('bhoomi.test_listing')))->>'total' <> '1'
     OR result->'data' ? 'lister_id' OR result->'data'->'location'->>'latitude' <> '18.57'
     OR jsonb_array_length(result->'versions')<>0 OR search->>'total'<>'1' THEN
     RAISE EXCEPTION 'Public listing projection failed: %', result;

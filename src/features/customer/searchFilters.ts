@@ -11,9 +11,10 @@ export function parseSearchFilters(params: URLSearchParams): SearchFilterState {
     category: (params.get('category') || undefined) as SearchFilterState['category'],
     min_price: positiveNum(params.get('minPrice')),
     max_price: positiveNum(params.get('maxPrice')),
+    max_monthly_rent: positiveNum(params.get('maxMonthlyRent')),
     min_area: positiveNum(params.get('minArea')),
     max_area: positiveNum(params.get('maxArea')),
-    max_deposit: positiveNum(params.get('maxDeposit')),
+    max_deposit: nonnegativeNum(params.get('maxDeposit')),
     bedrooms: params.get('bedrooms')?.split(',').map(Number).filter((count) => Number.isSafeInteger(count) && count > 0),
     bathrooms: params.get('bathrooms')?.split(',').map(Number).filter((count) => Number.isSafeInteger(count) && count > 0),
     furnishing: params.get('furnishing')?.split(',') as SearchFilterState['furnishing'],
@@ -28,6 +29,10 @@ export function parseSearchFilters(params: URLSearchParams): SearchFilterState {
     sort_by: (params.get('sort') || 'newest') as SearchFilterState['sort_by'],
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
   };
+}
+
+function nonnegativeNum(value: string | null) {
+  return value?.trim() === '0' ? 0 : positiveNum(value);
 }
 
 function positiveNum(value: string | null) {
@@ -53,6 +58,7 @@ export function serializeSearchFilters(filters: SearchFilterState): URLSearchPar
     category: filters.category === 'all' ? undefined : filters.category,
     minPrice: filters.min_price,
     maxPrice: filters.max_price,
+    maxMonthlyRent: filters.max_monthly_rent,
     minArea: filters.min_area,
     maxArea: filters.max_area,
     maxDeposit: filters.max_deposit,

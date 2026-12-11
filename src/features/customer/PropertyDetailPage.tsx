@@ -12,7 +12,7 @@ import { useAuth } from '@/lib/auth/context';
 import { useCompare } from '@/lib/compare/context';
 import { recordRecentlyViewed } from '@/lib/personalization/storage';
 import { calculateEmi } from '@/features/calculators/financial';
-import { convertArea } from '@/features/calculators/area';
+import { AREA_CONVENTIONS, areaToolsHref, propertyAreaSqFt } from '@/features/calculators/area';
 import { Property } from '@/types';
 import { PropertyGallery } from '@/components/property/PropertyGallery';
 import { PropertyInquiryModal } from '@/components/property/PropertyInquiryModal';
@@ -21,6 +21,8 @@ import { PropertyCard } from '@/components/property/PropertyCard';
 import { PropertyDetailMap } from '@/features/maps/PropertyDetailMap';
 import {
   formatIndianPrice,
+  formatListingPrice,
+  listingRateSuffix,
   formatIndianNumber,
   formatPricePerSqFt,
   formatArea,
@@ -108,12 +110,11 @@ export default function PropertyDetailPage() {
   const isLease = property.transaction_type === 'lease';
   const isPg = property.transaction_type === 'pg';
   const isRental = isRent || isLease || isPg;
-  const isLand = property.property_category === 'plot_land' || property.property_category === 'commercial_land';
-  const priceDisplay = formatIndianPrice(property.price, { perMonth: isRental });
-  const pricePerSqFt = property.attributes?.carpet_area
-    ? formatPricePerSqFt(property.price, property.attributes.carpet_area)
-    : '';
-  const totalMonthlyRental = isRental ? property.price + (property.maintenance_charge || 0) : 0;
+  const priceDisplay = formatListingPrice(property);
+  const squareFeet = propertyAreaSqFt(property.attributes);
+  const pricePerSqFt = squareFeet && property.currency === 'INR' ? formatPricePerSqFt(property.price, squareFeet) : '';
+  const monthlyMultiplier = property.rental_frequency && { day: 365 / 12, week: 52 / 12, month: 1, year: 1 / 12 }[property.rental_frequency];
+  const totalMonthlyRental = isRental && monthlyMultiplier ? property.price * monthlyMultiplier + (property.maintenance_charge || 0) : null;
   const isFavorited = favoriteIds.includes(property.id);
   const compared = isCompared(property.id);
   const sampleEmi = !isRental
@@ -282,7 +283,7 @@ export default function PropertyDetailPage() {
               <div>
                 <span className="text-slate-600 block text-[11px]">Super Built-up Area:</span>
                 <span className="font-bold text-stone-800">
-                  {property.attributes?.super_built_up_area || property.attributes?.carpet_area} sq.ft
+                  {property.attributes?.super_built_up_area ? formatArea(property.attributes.super_built_up_area, property.attributes.area_unit) : '—'}
                 </span>
               </div>
               <div>
@@ -364,7 +365,7 @@ export default function PropertyDetailPage() {
                 {priceDisplay}
               </div>
               {pricePerSqFt && (
-                <div className="text-xs text-stone-500 font-semibold mt-0.5">{pricePerSqFt}</div>
+                <div className="text-xs text-stone-500 font-semibold mt-0.5">{pricePerSqFt}{listingRateSuffix(property)}</div>
               )}
             </div>
 
@@ -378,12 +379,12 @@ export default function PropertyDetailPage() {
               </div>
               {isRental && (
                 <>
-                  <div className="flex justify-between">
-                    <span>Total Monthly Cost:</span>
+                  {totalMonthlyRental !== null && <div className="flex justify-between">
+                    <span>Estimated monthly cost</span>
                     <span className="font-bold text-[var(--action)]">
-                      ₹{formatIndianNumber(totalMonthlyRental)} / mo
+                      ₹{formatIndianNumber(Math.round(totalMonthlyRental))} / mo
                     </span>
-                  </div>
+                  </div>}
                   <div className="flex justify-between">
                     <span>Security Deposit:</span>
                     <span className="font-bold text-stone-800">
@@ -408,23 +409,21 @@ export default function PropertyDetailPage() {
                   <span>Est. EMI (80% loan, 8.5%, 20 yrs)</span>
                   <span>₹{formatIndianNumber(sampleEmi.monthlyEmi)} / mo</span>
                 </div>
-                <Link href="/tools" className="inline-block font-semibold text-[var(--action)] underline">
+                <Link href={`/tools?tool=emi&price=${property.price}`} className="inline-block font-semibold text-[var(--action)] underline">
                   Customize in EMI Calculator →
                 </Link>
               </div>
             )}
 
-            {isLand && property.attributes?.carpet_area && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--sage)] p-3 text-xs space-y-1">
-                <p className="font-semibold text-[var(--heading)]">Area Conversion</p>
-                <p className="text-[var(--muted)]">
-                  {Math.round(convertArea(property.attributes.carpet_area, property.attributes.area_unit, 'sq_ft')).toLocaleString('en-IN')} sq.ft •{' '}
-                  {convertArea(property.attributes.carpet_area, property.attributes.area_unit, 'sq_yard').toFixed(1)} Gaj •{' '}
-                  {convertArea(property.attributes.carpet_area, property.attributes.area_unit, 'acre').toFixed(3)} Acre
-                </p>
-                <Link href="/tools" className="inline-block font-semibold text-[var(--action)] underline">
-                  Open Land Area Converter →
-                </Link>
+            {property.attributes?.carpet_area && (
+              <div className="space-y-1 rounded-xl border border-[var(--border)] bg-[var(--sage)] p-3 text-xs">
+                <p className="font-semibold text-[var(--heading)]">Area conversion</p>
+                <p>{formatArea(property.attributes.carpet_area, property.attributes.area_unit)}
+                  {squareFeet !== null && property.attributes.area_unit !== 'sq_ft' && ` · ${formatArea(squareFeet, 'sq_ft')}`}
+                  {property.attributes.regional_convention && property.attributes.regional_convention !== 'standard'
+                    && ` · ${AREA_CONVENTIONS[property.attributes.regional_convention]?.label}`}</p>
+                <Link href={areaToolsHref(property.attributes.carpet_area, property.attributes.area_unit, property.attributes.regional_convention)}
+                  className="inline-block font-semibold text-[var(--action)] underline">Open area converter</Link>
               </div>
             )}
 

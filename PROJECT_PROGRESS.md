@@ -194,3 +194,35 @@ Recovered Hydrogen's pushed `85be252` on `phase-7/free-leaflet-maps` in a separa
 - A live OpenStreetMap tile returned HTTP 200. Chromium timed out loading live tiles, so interactive layout checks used intercepted tile responses. The hosted Supabase public search and Google-enabled provider setting responded successfully. Fresh live Google sign-in, configured public Nominatim lookup, hosted writes and Storage are still pending Phase 7 acceptance.
 
 Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm audit`, and `npm run build -- --webpack`; use `npm start` after building. The PR is ready for review. Hosted application of migration 012 and the live acceptance checks are pending before merge.
+
+## Phase 8 — Property comparison and financial tools
+
+Phase 8 started from approved `main` at `f512245`, which includes the merged Phase 7 map work. Development branch `phase-8/comparison-property-tools` and [PR #10](https://github.com/AtalBihariDas/Bhoomi/pull/10) target `main`.
+
+- Comparison uses the existing property controls and Leaflet map. The browser stores at most three IDs, including the migration of older browser selections. Shared URLs fetch published listings from the public search API, independently of local selections. Price highlighting requires matching transaction type, currency and billing period. Area comparison and per-square-foot rates use normalized measurements.
+- EMI uses reducing-balance amortization, including zero interest, with synchronized inputs, annual and monthly schedules and browser printing. Property details and comparison links pass the sale price into the calculator. Purchase and rental affordability subtract household costs and reserve emergency savings. Explore receives only derived filters. Rentals are filtered by monthly-equivalent base rent and deposit. Calculator inputs are kept in the active browser session.
+- The converter has 17 units and documented regional conventions. The lister wizard and details reuse the same unit data. The original area, unit and convention are stored alongside generated square metres. Custom factors are available in the standalone tool. The deed’s convention takes precedence when surveying practices differ.
+- The implementation is in `src/lib/compare`, `src/features/calculators`, `src/features/customer`, `src/features/lister`, the shared property cards and map, and the routes at `/tools`, `/compare` and `/land-area-sources`. No dependency, private environment variable or paid service was added.
+
+### Database and configuration
+
+Migration `013_phase8_property_tools.sql` recreates the derived column inside a transaction, changes original area storage to full-precision numeric, retains the original listing fields, and adds regional validation and public comparison and rental search filters. Deployment should follow a staging test and Supabase dry run. Hosted Supabase and production hosting were left unchanged. Public search and listing entry require migration 013 when the Phase 8 app is deployed.
+
+### Verification
+
+- `npm ci`, `npm run typecheck` and `npm run build -- --webpack` succeeded.
+- Vitest passed all 51 tests across seven files. The 11 new tests exercise comparison limits and money bases, reducing-balance math and schedules, rent and purchase affordability, and regional area and API validation.
+- ESLint reported zero errors and 36 pre-existing warnings. `npm audit --audit-level=high` reported zero vulnerabilities.
+- Local PostgreSQL via PGlite and PostGIS applied migrations 001–013. The backend suite verified public listing access, original area precision, regional normalization, monthly rent and deposit filtering, private location redaction and listing persistence through a database restart.
+- Chromium smoke tests passed at 320×700, 768×1024, 844×390, 1440×900 and 3840×2160. They covered overflow, maps, differences, comparison replacement and refresh, shared links, EMI prefills, affordability filters, regional inputs and copying, and draft restoration in the lister wizard. Chromium produced a nine-page monthly amortization PDF. Browser checks used local listing and tile fixtures.
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build -- --webpack
+npm run dev
+```
+
+Run the backend regression suite against a development database with migrations applied using `psql "$BHOOMI_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/backend.sql`. The suite runs in a transaction and rolls back its fixtures. Use the README’s Supabase project linking, dry run and migration history commands before hosted deployment.

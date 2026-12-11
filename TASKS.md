@@ -11,7 +11,12 @@
 - [x] Run live Google OAuth and hosted Storage acceptance checks after project configuration.
 - [x] Implement same-account customer/lister modes and the customer dashboard.
 - [x] Integrate Leaflet, OpenStreetMap, location privacy, and the listing pin picker.
-- [ ] Apply map migration 012 to the hosted project and accept the Phase 7 PR.
+- [x] Merge the Phase 7 map PR into main.
+- [ ] Confirm migration 012 on hosted Supabase.
 - [ ] Repeat the signed-in Phase 7 browser flow against hosted OAuth and Storage.
-- [ ] Complete reactive favourites, comparison, messaging and notifications.
+- [ ] Complete reactive favourites, messaging and notifications.
+- [x] Complete three-property comparison with sharing, persistence, map and differences.
+- [x] Complete EMI, purchase and rent affordability, and India-specific area conversion.
+- [x] Integrate normalized area into the listing wizard, property details and Explore.
+- [ ] Apply migration 013 to hosted Supabase and accept the Phase 8 pull request.
 - [ ] Verify responsive behavior and deploy after the production blockers are resolved.

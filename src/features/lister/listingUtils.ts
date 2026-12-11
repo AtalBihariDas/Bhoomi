@@ -1,5 +1,5 @@
 import { convertArea } from '@/features/calculators/area';
-import type { AreaUnit, PropertyCategory, TransactionType } from '@/types';
+import type { AreaConvention, AreaUnit, PropertyCategory, TransactionType } from '@/types';
 
 export interface PropertyOption {
   id: string;
@@ -55,13 +55,15 @@ export function calculatePricePerSqFt({
   price,
   area,
   unit,
+  convention,
 }: {
   price: number;
   area: number;
   unit: AreaUnit;
+  convention?: AreaConvention;
 }): number {
   if (!Number.isFinite(price) || !Number.isFinite(area) || price <= 0 || area <= 0) return 0;
-  const sqFt = convertArea(area, unit, 'sq_ft');
+  const sqFt = convertArea(area, unit, 'sq_ft', convention);
   if (sqFt <= 0) return 0;
   return Math.round(price / sqFt);
 }

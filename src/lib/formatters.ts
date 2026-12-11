@@ -3,7 +3,8 @@
 // Indian Real Estate Currency, Area & Phone Formatters
 // ==============================================================================
 
-import { AreaUnit } from '@/types';
+import type { AreaUnit, Property } from '@/types';
+import { AREA_UNITS } from '@/features/calculators/area';
 
 /**
  * Formats a monetary number into Indian Rupee representation (Crores / Lakhs / Thousands)
@@ -35,6 +36,18 @@ export function formatIndianPrice(amount: number, options?: { perMonth?: boolean
   // Format with Indian commas for smaller numbers
   const indianFormatted = formatIndianNumber(amount);
   return `₹${indianFormatted}${suffix ? ' ' + suffix : ''}`;
+}
+
+export function listingRateSuffix(property: Pick<Property, 'transaction_type' | 'rental_frequency'>): string {
+  if (property.transaction_type === 'buy') return '';
+  return property.rental_frequency ? ` / ${property.rental_frequency}` : ' (period unspecified)';
+}
+
+export function formatListingPrice(property: Pick<Property, 'price' | 'currency' | 'transaction_type' | 'rental_frequency'>): string {
+  const amount = property.currency && property.currency !== 'INR'
+    ? `${property.currency} ${formatIndianNumber(property.price)}`
+    : formatIndianPrice(property.price);
+  return amount + listingRateSuffix(property);
 }
 
 /**
@@ -97,15 +110,8 @@ export function isValidIndianMobile(input: string): boolean {
 export { convertArea } from '@/features/calculators/area';
 
 export function formatArea(amount: number, unit: AreaUnit = 'sq_ft'): string {
-  const unitLabels: Record<AreaUnit, string> = {
-    sq_ft: 'sq.ft',
-    sq_yard: 'sq.yd (Gaj)',
-    guntha: 'Guntha',
-    acre: 'Acres',
-    marla: 'Marla',
-  };
-
-  return `${formatIndianNumber(amount)} ${unitLabels[unit] || 'sq.ft'}`;
+  const shorthand: Partial<Record<AreaUnit, string>> = { sq_ft: 'sq.ft', sq_m: 'm²', sq_yard: 'sq.yd (Gaj)' };
+  return `${new Intl.NumberFormat('en-IN', { maximumSignificantDigits: 12 }).format(amount)} ${shorthand[unit] || AREA_UNITS[unit] || 'sq.ft'}`;
 }
 
 /**

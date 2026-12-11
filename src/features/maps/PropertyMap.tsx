@@ -6,7 +6,7 @@ import Image from 'next/image';
 import type L from 'leaflet';
 import { LocateFixed, MapPin, RefreshCw, Search, X } from 'lucide-react';
 import { mapAttribution, mapTileUrl } from '@/lib/config/public';
-import { formatIndianPrice } from '@/lib/formatters';
+import { formatListingPrice } from '@/lib/formatters';
 import type { Property } from '@/types';
 import { clusterPropertiesByGrid, formatMarkerPrice, mapViewportBounds } from './mapUtils';
 
@@ -23,7 +23,7 @@ interface PropertyMapProps {
   onSelectProperty?: (property: Property) => void;
   onBoundsChange?: (bounds: MapBounds) => void;
   nearby: { coordinates: [number, number]; radius: number } | null;
-  onNearbyChange: (nearby: { coordinates: [number, number]; radius: number } | null) => void;
+  onNearbyChange?: (nearby: { coordinates: [number, number]; radius: number } | null) => void;
   viewport: React.MutableRefObject<{ center: [number, number]; zoom: number } | null>;
   center?: [number, number];
   zoom?: number;
@@ -82,6 +82,7 @@ export function PropertyMap({
         center: previousViewport?.center ?? center,
         zoom: previousViewport?.zoom ?? zoom,
         zoomControl: false,
+        scrollWheelZoom: Boolean(onNearbyChange),
       });
 
       leaflet.control.zoom({ position: 'bottomleft' }).addTo(map);
@@ -265,7 +266,7 @@ export function PropertyMap({
       (pos) => {
         const coords: [number, number] = [Number(pos.coords.latitude.toFixed(2)), Number(pos.coords.longitude.toFixed(2))];
         hasFittedInitialRef.current = true;
-        onNearbyChange({ coordinates: coords, radius: radiusKm || 5 });
+        onNearbyChange?.({ coordinates: coords, radius: radiusKm || 5 });
         mapRef.current?.setView(coords, 13);
       },
       () => {
@@ -280,7 +281,7 @@ export function PropertyMap({
       <div ref={containerRef} className="relative z-0 h-full w-full" />
 
       {/* Top Map Controls */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex flex-wrap items-center justify-between gap-2">
+      {(onNearbyChange || onBoundsChange) && <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex flex-wrap items-center justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -297,7 +298,7 @@ export function PropertyMap({
               value={radiusKm}
               onChange={(e) => {
                 const radius = Number(e.target.value);
-                onNearbyChange(radius ? { coordinates: userLocation, radius } : null);
+                onNearbyChange?.(radius ? { coordinates: userLocation, radius } : null);
               }}
               className="min-h-9 rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs font-semibold text-[var(--heading)] shadow-sm"
             >
@@ -323,7 +324,7 @@ export function PropertyMap({
             <span>Search This Area</span>
           </button>
         )}
-      </div>
+      </div>}
 
       {/* Notices (Location Denied / Tile Failure) */}
       {(locationNotice || tileError) && (
@@ -357,12 +358,7 @@ export function PropertyMap({
           </div>
           <div className="space-y-1.5 p-3">
             <p className="text-base font-bold text-[var(--heading)]">
-              {formatIndianPrice(selectedProperty.price, {
-                perMonth:
-                  selectedProperty.transaction_type === 'rent' ||
-                  selectedProperty.transaction_type === 'lease' ||
-                  selectedProperty.transaction_type === 'pg',
-              })}
+              {formatListingPrice(selectedProperty)}
             </p>
             <p className="truncate text-sm font-semibold text-[var(--heading)]">{selectedProperty.title}</p>
             <p className="flex items-center gap-1 truncate text-xs text-[var(--muted)]">
@@ -428,12 +424,7 @@ export function PropertyMap({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-[var(--heading)]">
-                {formatIndianPrice(selectedProperty.price, {
-                  perMonth:
-                    selectedProperty.transaction_type === 'rent' ||
-                    selectedProperty.transaction_type === 'lease' ||
-                    selectedProperty.transaction_type === 'pg',
-                })}
+                {formatListingPrice(selectedProperty)}
               </p>
               <p className="truncate text-xs font-semibold text-[var(--heading)]">{selectedProperty.title}</p>
               <p className="truncate text-[11px] text-[var(--muted)]">
