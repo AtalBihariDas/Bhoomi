@@ -3,10 +3,10 @@ import { PropertyRepository } from '@/lib/data/repository';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const property = PropertyRepository.getById(id);
 
     if (!property) {
@@ -33,10 +33,10 @@ export async function GET(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const actorId = request.headers.get('x-user-id') || body.actor_id;
 

@@ -6,7 +6,7 @@
 import { SmsProvider, SmsSendResult } from './types';
 
 export class MockSmsProvider implements SmsProvider {
-  name: 'mock' = 'mock';
+  name = 'mock' as const;
 
   async sendOtp(phone: string, otp: string): Promise<SmsSendResult> {
     // In dev mode, we log clearly and return explicit notice

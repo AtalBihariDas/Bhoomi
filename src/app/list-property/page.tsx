@@ -1,5 +1,5 @@
 import React from 'react';
-import { ListingWizard } from '@/components/wizard/ListingWizard';
+import { ListingWizard } from '@/features/lister/ListingWizard';
 
 export const metadata = {
   title: 'Post Property Free | Bhoomi Pan-India Marketplace',

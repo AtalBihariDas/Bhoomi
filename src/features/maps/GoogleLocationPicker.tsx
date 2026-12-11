@@ -6,7 +6,8 @@
 // ==============================================================================
 
 import React, { useEffect, useRef, useState } from 'react';
-import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
+import { googleMapsApiKey } from '@/lib/config/public';
+import { loadGoogleMaps } from './googleMaps';
 import { MapPin, Key } from 'lucide-react';
 
 interface GoogleLocationPickerProps {
@@ -29,7 +30,6 @@ export function GoogleLocationPicker({
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
 
   useEffect(() => {
     let isMounted = true;
@@ -37,19 +37,13 @@ export function GoogleLocationPicker({
     async function initPicker() {
       if (!mapRef.current) return;
 
-      if (!apiKey) {
+      if (!googleMapsApiKey) {
         setLoadError('API_KEY_MISSING');
         return;
       }
 
       try {
-        setOptions({
-          key: apiKey,
-          v: 'weekly',
-        });
-
-        const { Map } = await importLibrary('maps');
-        await importLibrary('marker');
+        const { Map } = await loadGoogleMaps();
 
         if (!isMounted || !mapRef.current) return;
 
@@ -100,7 +94,7 @@ export function GoogleLocationPicker({
     return () => {
       isMounted = false;
     };
-  }, [apiKey]);
+  }, [googleMapsApiKey]);
 
   // Update map when external lat/long changes
   useEffect(() => {

@@ -8,7 +8,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Property } from '@/types';
 import { formatIndianPrice } from '@/lib/formatters';
-import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
+import { googleMapsApiKey } from '@/lib/config/public';
+import { loadGoogleMaps } from './googleMaps';
 import { MapPin, Key, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -40,7 +41,6 @@ export function PropertyMap({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
 
   // Initialize Google Maps
   useEffect(() => {
@@ -49,19 +49,13 @@ export function PropertyMap({
     async function initGoogleMap() {
       if (!mapContainerRef.current) return;
 
-      if (!apiKey) {
+      if (!googleMapsApiKey) {
         setLoadError('API_KEY_MISSING');
         return;
       }
 
       try {
-        setOptions({
-          key: apiKey,
-          v: 'weekly',
-        });
-
-        const { Map } = await importLibrary('maps');
-        await importLibrary('marker');
+        const { Map } = await loadGoogleMaps();
 
         if (!isMounted || !mapContainerRef.current) return;
 
@@ -130,7 +124,7 @@ export function PropertyMap({
     return () => {
       isMounted = false;
     };
-  }, [apiKey]);
+  }, [googleMapsApiKey]);
 
   // Center pan update
   useEffect(() => {

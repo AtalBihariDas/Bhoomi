@@ -1,8 +1,12 @@
 # Bhoomi tasks
 
-- [x] Verify the GitHub repository and remote branch state.
-- [x] Clone the existing repository and select main.
-- [ ] Obtain and inspect the source archive.
-- [ ] Clean and scan the original source, inventory environment variables, and finish setup documentation.
-- [ ] Verify the baseline, publish it to main, and confirm it on GitHub.
-- [ ] Begin feature development after baseline verification.
+- [x] Import the cleaned, scanned baseline into GitHub main.
+- [x] Audit the source and document security and functionality gaps.
+- [x] Upgrade Next.js and configure lint, type checking, and tests.
+- [x] Organize existing feature modules and consolidate duplicated UI and map code.
+- [ ] Replace demo sign-in and caller-controlled authorization with server-verified identity.
+- [ ] Integrate real Supabase persistence, verified migrations and Storage policies.
+- [ ] Implement same-account customer/lister modes and the customer dashboard.
+- [ ] Migrate maps to a free option and implement standalone calculators.
+- [ ] Complete reactive favourites, comparison, messaging and notifications.
+- [ ] Verify responsive behavior and deploy after the production blockers are resolved.
