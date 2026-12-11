@@ -4,8 +4,10 @@ INSERT INTO auth.users (id,email,email_confirmed_at,raw_user_meta_data) VALUES
  ('a0000000-0000-4000-8000-000000000001','owner-test@example.invalid',now(),'{"full_name":"Test Owner","role":"admin"}'),
  ('a0000000-0000-4000-8000-000000000002','customer-test@example.invalid',now(),'{}'),
  ('a0000000-0000-4000-8000-000000000003','admin-test@example.invalid',now(),'{}'),
- ('a0000000-0000-4000-8000-000000000004','other-test@example.invalid',now(),'{}');
+ ('a0000000-0000-4000-8000-000000000004','other-test@example.invalid',now(),'{}'),
+ ('a0000000-0000-4000-8000-000000000005','moderator-test@example.invalid',now(),'{}');
 UPDATE public.profiles SET role='admin' WHERE id='a0000000-0000-4000-8000-000000000003';
+UPDATE public.profiles SET role='moderator' WHERE id='a0000000-0000-4000-8000-000000000005';
 DO $$ BEGIN
   IF (SELECT role FROM public.profiles WHERE id='a0000000-0000-4000-8000-000000000001') <> 'registered' THEN
     RAISE EXCEPTION 'Auth metadata granted privileges';
@@ -42,7 +44,13 @@ DO $$ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 
-SELECT set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000003',true);
+SELECT set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000005',true);
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.bhoomi_suspend('a0000000-0000-4000-8000-000000000004',true);
+    RAISE EXCEPTION 'Moderator suspended a member';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
 SELECT public.bhoomi_change_status(current_setting('bhoomi.test_listing')::uuid,'published','Test approval',true) IS NOT NULL AS approved;
 
 DO $$ BEGIN
@@ -58,6 +66,13 @@ DECLARE result jsonb; search jsonb;
 BEGIN
   result:=public.bhoomi_listing_detail(current_setting('bhoomi.test_listing'),true);
   search:=public.bhoomi_search('{"query":"SQL test home"}');
+  IF public.bhoomi_search('{"query":"SQL test home","city":"Pune","type":"buy","minPrice":100000,"maxPrice":100000,"south":18.57,"north":18.57,"west":73.81,"east":73.81}')->>'total' <> '1'
+    OR public.bhoomi_search('{"query":"SQL test home","city":"Mumbai"}')->>'total' <> '0'
+    OR public.bhoomi_search('{"query":"SQL test home","type":"rent"}')->>'total' <> '0'
+    OR public.bhoomi_search('{"query":"SQL test home","maxPrice":99999}')->>'total' <> '0'
+    OR public.bhoomi_search('{"query":"SQL test home","south":18.56,"north":18.56,"west":73.81,"east":73.81}')->>'total' <> '0' THEN
+    RAISE EXCEPTION 'City, transaction type, price, or rounded bounds filtering failed';
+  END IF;
   IF result IS NULL OR result->'data'->'location' ? 'address_line'
     OR result->'data' ? 'lister_id' OR result->'data'->'location'->>'latitude' <> '18.57'
     OR jsonb_array_length(result->'versions')<>0 OR search->>'total'<>'1' THEN
@@ -71,6 +86,14 @@ DO $$ BEGIN
   IF public.bhoomi_edit_listing(current_setting('bhoomi.test_listing')::uuid,'Other edit','No access',100) IS NOT NULL THEN
     RAISE EXCEPTION 'Cross-account edit succeeded';
   END IF;
+  BEGIN
+    UPDATE public.profiles SET role='admin' WHERE id=auth.uid();
+    RAISE EXCEPTION 'Member changed their role directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.bhoomi_suspend('a0000000-0000-4000-8000-000000000004',true);
+    RAISE EXCEPTION 'Member suspended another account';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT set_config('bhoomi.test_thread',public.bhoomi_inquire(current_setting('bhoomi.test_listing')::uuid,'Can I visit?',current_date+1)->>'conversation_id',true);
 SELECT public.bhoomi_favorite(current_setting('bhoomi.test_listing')::uuid,true);
@@ -98,6 +121,36 @@ SELECT set_config('bhoomi.edit_test',public.bhoomi_edit_listing(current_setting(
 DO $$ BEGIN
   IF current_setting('bhoomi.edit_test') <> 'pending_review' THEN RAISE EXCEPTION 'Edited public listing skipped review'; END IF;
 END $$;
+
+DO $$
+DECLARE history jsonb:=public.bhoomi_listing_detail(current_setting('bhoomi.test_listing'),true)->'versions';
+BEGIN
+  IF jsonb_array_length(history)<>3
+    OR history->0->'snapshot'->>'title' IS DISTINCT FROM 'Edited home'
+    OR history->2->'snapshot'->>'title' IS DISTINCT FROM 'SQL test home' THEN
+    RAISE EXCEPTION 'Listing snapshots did not preserve the original title';
+  END IF;
+  BEGIN
+    UPDATE public.property_versions SET snapshot='{}' WHERE property_id=current_setting('bhoomi.test_listing')::uuid;
+    RAISE EXCEPTION 'Owner overwrote a historical snapshot';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+SELECT set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000003',true);
+DO $$ BEGIN
+  IF NOT public.bhoomi_suspend('a0000000-0000-4000-8000-000000000004',true) THEN
+    RAISE EXCEPTION 'Admin could not suspend a member';
+  END IF;
+  IF NOT EXISTS (SELECT FROM jsonb_array_elements(public.bhoomi_admin_data('audit')) a
+    WHERE a->>'action'='account_suspension' AND a->>'entity_id'='a0000000-0000-4000-8000-000000000004') THEN
+    RAISE EXCEPTION 'Admin suspension audit record missing';
+  END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000004',true);
+DO $$ BEGIN
+  IF public.bhoomi_member() IS NOT NULL THEN RAISE EXCEPTION 'Suspended user retained member access'; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub','a0000000-0000-4000-8000-000000000001',true);
 
 RESET ROLE;
 INSERT INTO public.system_settings(key,value) VALUES('restrict_registration','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value;

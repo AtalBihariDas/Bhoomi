@@ -8,16 +8,18 @@ Use Node.js 22.13+ in the 22 series or Node.js 24+.
 
 ```sh
 npm ci
-cp .env.example .env.local
+(umask 077; cp .env.example .env.local)
+chmod 600 .env.local
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push --dry-run
 npx supabase db push
+npx supabase migration list
 ```
 
-Create a **Free** project at [Supabase](https://supabase.com/dashboard) before linking. Find the project reference in **Settings → General**. Use a fresh dedicated project. The CLI applies the SQL under `supabase/migrations` in order. The original demo seed is archived under `supabase/legacy`; leave it out of the migration run. On an existing database, test on a backed-up staging copy first. The migration replaces prototype grants and policies, renames `property_media` and `audit_logs`, and creates a private image bucket.
+Create a **Free** project at [Supabase](https://supabase.com/dashboard) before linking. Find the project reference in **Settings → General**. Use a fresh dedicated project. The CLI applies versions `001` through `009` in order. Version `004` is intentionally a no-op. Check that `supabase migration list` reports all nine versions as applied remotely. The original demo seed is archived under `supabase/legacy`; leave it out of the migration run. On an existing database, test on a backed-up staging copy first. The migration replaces prototype grants and policies, renames `property_media` and `audit_logs`, and creates a private image bucket.
 
-From **Connect** or **Settings → API Keys**, copy the project URL and **publishable** key into `.env.local`.
+Get the **Project URL** from the project's **Connect** dialog. Get the **Publishable key** there or under **Project Settings → API Keys → Publishable key**. It starts with `sb_publishable_`. Use the HTTPS API URL, not the PostgreSQL connection string. Copy these two values into `.env.local`, which Git ignores. The database password is only for CLI/database administration and the Google client secret belongs in the provider dashboard.
 
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -29,10 +31,10 @@ No service-role key is required. The optional legacy Maps key is separate from G
 
 ## Google OAuth
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), configure the OAuth consent screen and create a **Web application** OAuth client. For a college pilot, use testing mode and add the intended Google accounts as test users, or use an organization-only application if your institution supports that.
+1. In [Google Cloud Console](https://console.cloud.google.com/), configure the OAuth consent screen under **Google Auth Platform → Branding** and **Audience**, then use **Clients → Create Client → Web application**. For a college pilot, use testing mode and add the intended Google accounts as test users, or use an organization-only application if your institution supports that.
 2. Set the authorized redirect URI to the exact address shown under **Supabase → Authentication → Sign In / Providers → Google**, typically `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`.
 3. Save the Google client ID and secret in the Supabase provider settings, enable Google, and disable unused sign-in providers. Keep the Google secret out of GitHub and application environment files.
-4. In **Authentication → URL Configuration**, set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` as a redirect URL. For deployment, set `BHOOMI_APP_URL` to the exact HTTPS origin and add its exact `/auth/callback` URL. Use that same origin in your browser.
+4. In **Authentication → URL Configuration**, set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` as a redirect URL. For deployment, set `BHOOMI_APP_URL` to the exact HTTPS origin and add its exact `/auth/callback` URL. Use that same origin in your browser. The Google client points to the Supabase callback; the app callback is registered in Supabase. This server-side flow does not need a Google Authorized JavaScript origin. For a private Cloud preview, use the owner-only preview origin and its exact `/auth/callback` with the same `BHOOMI_APP_URL`.
 5. Run `npm run dev` and sign in. Supabase registration creates a member profile. The application stores its PKCE session in HTTP-only cookies.
 
 ## Admin and optional class allowlist
@@ -54,6 +56,10 @@ on conflict (key) do update set value = excluded.value;
 
 Include administrators in the allowlist before enabling restrictions. To have Supabase reject an unlisted email before creating an Auth account, enable the **Before User Created** Auth hook and select `public.bhoomi_before_signup`. Database access enforces the allowlist even when the Auth hook is disabled. Set the setting to JSON `false` to reopen registration.
 
+## Teammate setup
+
+Each teammate can use their own free project by following the database and Google setup, or use the team's development Project URL and publishable key in a private local `.env.local`. Team members need their Google addresses added to the OAuth test audience while the Google app is in Testing. If the Supabase allowlist is enabled, also add them to `allowed_users`. Invite teammates to the Supabase organization separately if they need dashboard or migration access.
+
 ## Verify the project
 
 ```sh
@@ -71,8 +77,16 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/backend.sql
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v owner_email='your-test-account@example.com' -f supabase/seed.sql
 ```
 
-With Google configured, confirm the first sign-in creates a profile, a refresh restores the session, and sign-out blocks the dashboard, wizard, inbox, and member writes. With two member accounts and an admin, submit a listing with a photo and approve it. Confirm anonymous browsing exposes only published listings and approximate locations, another member cannot edit the listing, only conversation participants can reply, and records survive restarting Next.js. For restricted signup, test an unlisted account separately.
+### Hosted acceptance checklist
 
-Monitor the published [Supabase Free plan limits](https://supabase.com/pricing), particularly storage and egress. Files are capped at 4 MB in the app. Remove abandoned uploads from the development project's Storage dashboard after checking they are unreferenced.
+1. Use Member A and Member B in separate browser profiles. As A, sign in with Google. In Supabase **Authentication → Users** and **Table Editor → profiles**, confirm the IDs match and the role is `registered`. Reload and reopen Bhoomi in the same browser to confirm session restoration.
+2. As A, create a fictional listing and upload a JPEG, PNG, or WebP up to 4 MB. Verify the listing appears in A's dashboard and the object exists in the private `property-images` bucket. Before moderation, anonymous search and the public listing page should omit the listing and its photo.
+3. Sign in as an administrator and review the listing from **Administration**. Approve it. Confirm the customer view shows the photo and approximate location without the private address or exact coordinates. Confirm B cannot edit A's listing.
+4. As B, send an inquiry. As A, open **Messages** and verify the inquiry and notification, mark it read, and reply. As B, confirm the reply and notification. An unrelated account should be unable to read the conversation.
+5. Restart the Next.js process and reopen both views. Confirm the listing, photo, thread, message and notification state still exist. Sign out and verify the dashboard, wizard and inbox redirect to sign-in. If restricted signup is enabled, test an unlisted account separately.
+
+The SQL integration suite exercises the database directly. A passing local suite does not verify the hosted Google OAuth exchange, cookies, or the real Storage transfer.
+
+Monitor the published [Supabase Free plan limits](https://supabase.com/pricing), particularly storage and egress. At verification time the Free plan listed 500 MB of database storage, 1 GB of file storage, 5 GB of egress, and 50,000 monthly active users. Files are capped at 4 MB in the app. Remove abandoned uploads from the development project's Storage dashboard after checking they are unreferenced.
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for phase history and verification results.

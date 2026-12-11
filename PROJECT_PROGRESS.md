@@ -109,3 +109,9 @@ The replaced simulation tests were removed. Validation tests and SQL integration
 - A clean dependency install, TypeScript, 25 Vitest tests, production build, and npm audit passed. ESLint completed with 0 errors and 75 warnings. npm audit found 0 known vulnerabilities.
 - PostgreSQL/PostGIS tests applied all nine migrations and verified profile creation, publication and privacy, role isolation, listing edits and history, participant-only messages and visits, favorites, reports, upload reservations, image isolation, PostGIS duplicate lookup, and allowlist behavior. A committed draft survived reopening the database on disk.
 - The production build served the public shell without credentials, redirected all protected pages, returned a configuration error for unavailable data, rejected cross-origin OAuth initiation, and confirmed the OTP route was removed.
+
+### Hosted acceptance preparation
+
+The private Cloud preview was switched from Phase 2 to the Phase 3 production build. The public shell and configuration error were verified. The user confirmed there is no Supabase project yet, so hosted migrations, Google authentication, and live application acceptance remain pending. The README documents separate local and hosted callback configuration and the two-account acceptance flow.
+
+Phase 2 had 30 Vitest cases. Phase 3 removed 15 tests tied to the simulated repository and OTP service and added 10 validation and OAuth return-path cases, leaving 25 Vitest tests. The separate SQL suite now explicitly covers the old city, transaction type, price and spatial filters, moderator approval, owner isolation, immutable version snapshots, and role/suspension boundaries. The fake-OTP delivery and cooldown cases were retired with the feature. The expanded integration suite and 25 Vitest tests passed locally. Phase 4 has not started.
