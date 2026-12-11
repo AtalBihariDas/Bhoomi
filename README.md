@@ -70,6 +70,13 @@ npm run build
 npm audit
 ```
 
+On Windows environments where PowerShell script execution is restricted or where Turbopack cannot create `.next/node_modules` junction points or loopback worker IPC connections (`os error 5` / `connect EACCES 127.0.0.1`), use `npm.cmd` / `npx.cmd` with Next.js's built-in Webpack flag:
+
+```powershell
+npx.cmd next dev --webpack --hostname 127.0.0.1 --port 3000
+npx.cmd next build --webpack
+```
+
 On a dedicated development database, run the transactional integration test and optional draft seed using a private connection string.
 
 ```sh

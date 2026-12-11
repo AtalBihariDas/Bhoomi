@@ -135,3 +135,10 @@ Phase 2 had 30 Vitest cases. Phase 3 removed 15 tests tied to the simulated repo
   - **Two-account isolation & interactions:** Verified Member B (`registered`) cannot access `/admin` (`403` on admin APIs, redirected in UI) or edit Member A's listing (`404`); tested favorites, saved searches (`201`), inquiry + visit request, two-way `/inbox` messaging (`201`), `PATCH /api/notifications` read-state (`200`), and persistence across a full Next.js server restart.
 - **Bug fixed during acceptance testing:** Updated `src/app/api/properties/[id]/route.ts` to allow optional `change_reason` on status `PATCH` requests from `ListerDashboard.tsx`, then verified **Pause Ad** (`200`) removed the test listing from public search (`total: 0`).
 - **Vitest count note (30 → 25):** Phase 3 retired `tests/otp_service.test.ts`, `tests/search_and_spatial.test.ts`, and `tests/security_and_auth.test.ts` (tied to removed fake OTP and in-memory repositories) and replaced them with `tests/backend_validation.test.ts` (10 tests) plus `supabase/tests/backend.sql` (PostgreSQL/PostGIS/RLS suite).
+
+### Phase 3 closure summary
+
+- **Status:** Phase 3 completed; all nine hosted migrations (`001`–`009`) applied on Supabase project `izxsxuravprkzofvsobd` (Free plan retained; Google Maps billing disabled).
+- **Live verification:** Google OAuth, two-account acceptance testing (Member A `admin` and Member B `registered`), PostgreSQL/PostGIS persistence, RLS isolation, and private `property-images` Storage security verified.
+- **Automated & build checks:** `25` Vitest tests passed, `0` ESLint errors (`75` legacy warnings remaining), TypeScript `typecheck` passed, `0` `npm audit` vulnerabilities, and Webpack production build (`npx.cmd next build --webpack`) passed (`28/28` routes).
+- **Build reliability note (Windows):** Default `next build` (Turbopack) failed in this Windows environment due to OS/sandbox restrictions (`os error 5` junction creation in sandbox; `connect EACCES 127.0.0.1` on child worker IPC outside sandbox). Using `npx.cmd next dev --webpack` and `npx.cmd next build --webpack` builds cleanly without modifying dependencies or architecture.
