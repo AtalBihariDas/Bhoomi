@@ -115,3 +115,30 @@ The replaced simulation tests were removed. Validation tests and SQL integration
 The private Cloud preview was switched from Phase 2 to the Phase 3 production build. The public shell and configuration error were verified. The user confirmed there is no Supabase project yet, so hosted migrations, Google authentication, and live application acceptance remain pending. The README documents separate local and hosted callback configuration and the two-account acceptance flow.
 
 Phase 2 had 30 Vitest cases. Phase 3 removed 15 tests tied to the simulated repository and OTP service and added 10 validation and OAuth return-path cases, leaving 25 Vitest tests. The separate SQL suite now explicitly covers the old city, transaction type, price and spatial filters, moderator approval, owner isolation, immutable version snapshots, and role/suspension boundaries. The fake-OTP delivery and cooldown cases were retired with the feature. The expanded integration suite and 25 Vitest tests passed locally. Phase 4 has not started.
+
+### Hosted Supabase migration & connectivity checkpoint
+
+- Created local `.env.local` (ignored by Git) targeting `https://izxsxuravprkzofvsobd.supabase.co` and `BHOOMI_APP_URL=http://localhost:3000`.
+- Linked Supabase CLI (`3.6.0`) to `izxsxuravprkzofvsobd` (`ap-northeast-2`, Postgres 17).
+- Added `SET LOCAL search_path TO public, extensions;` to `001_initial_schema.sql` and `002_postgis_and_spatial.sql` so `uuid-ossp` and `postgis` resolve on hosted Supabase where extensions live in the `extensions` schema.
+- Applied all nine migrations (`001`–`009`, with `004` as a no-op and `supabase/legacy/` excluded) via `supabase db push --remote --yes`; `supabase migration list --remote` confirmed `001`–`009` applied remotely.
+- Verified hosted schema (`spatial_ref_sys` active, all application tables at `0` rows / no demo seed data), anonymous RLS isolation (`401` on protected tables and `bhoomi_profile`), `bhoomi_search` RPC (`200`, `{"data":[],"total":0}`), and local `next dev --webpack` connectivity at `http://localhost:3000` (`/` and `/api/properties` returning `200`).
+- Pending: Google OAuth setup in Google Cloud Console & Supabase provider/URL settings, followed by two-account hosted acceptance testing.
+
+### Hosted acceptance testing & final Phase 3 verification
+
+- Configured Google Cloud OAuth (External, Testing, two Google test users, Web application client) and enabled the Google provider in Supabase (`izxsxuravprkzofvsobd`) with Site URL `http://localhost:3000` and Redirect URL `http://localhost:3000/auth/callback`.
+- Verified live two-account acceptance testing on `http://localhost:3000`:
+  - **Authentication & session persistence:** Live Google OAuth sign-in, profile creation, session restoration on reload, sign-out, and `/auth/login?next=...` redirects on `/dashboard`, `/list-property`, `/inbox`, `/account`, and `/admin`.
+  - **Mode switching, listing creation & private Storage:** Customer/Lister header switching, 8-step wizard submission, WebP upload via `POST /api/property-images` (`201`), pre-moderation privacy (`404` on unauthenticated detail/image and `total: 0` in search), and listing editing + persistence.
+  - **Admin moderation & redaction:** Promoted Member A to `admin`, approved the test listing in `/admin`, confirmed `admin_audit_logs` entry, and verified public API responses round coordinates (`12.98, 77.64`) and redact `address_line`, `lister_id`, `moderation_notes`, and `storage_path`.
+  - **Two-account isolation & interactions:** Verified Member B (`registered`) cannot access `/admin` (`403` on admin APIs, redirected in UI) or edit Member A's listing (`404`); tested favorites, saved searches (`201`), inquiry + visit request, two-way `/inbox` messaging (`201`), `PATCH /api/notifications` read-state (`200`), and persistence across a full Next.js server restart.
+- **Bug fixed during acceptance testing:** Updated `src/app/api/properties/[id]/route.ts` to allow optional `change_reason` on status `PATCH` requests from `ListerDashboard.tsx`, then verified **Pause Ad** (`200`) removed the test listing from public search (`total: 0`).
+- **Vitest count note (30 → 25):** Phase 3 retired `tests/otp_service.test.ts`, `tests/search_and_spatial.test.ts`, and `tests/security_and_auth.test.ts` (tied to removed fake OTP and in-memory repositories) and replaced them with `tests/backend_validation.test.ts` (10 tests) plus `supabase/tests/backend.sql` (PostgreSQL/PostGIS/RLS suite).
+
+### Phase 3 closure summary
+
+- **Status:** Phase 3 completed; all nine hosted migrations (`001`–`009`) applied on Supabase project `izxsxuravprkzofvsobd` (Free plan retained; Google Maps billing disabled).
+- **Live verification:** Google OAuth, two-account acceptance testing (Member A `admin` and Member B `registered`), PostgreSQL/PostGIS persistence, RLS isolation, and private `property-images` Storage security verified.
+- **Automated & build checks:** `25` Vitest tests passed, `0` ESLint errors (`75` legacy warnings remaining), TypeScript `typecheck` passed, `0` `npm audit` vulnerabilities, and Webpack production build (`npx.cmd next build --webpack`) passed (`28/28` routes).
+- **Build reliability note (Windows):** Default `next build` (Turbopack) failed in this Windows environment due to OS/sandbox restrictions (`os error 5` junction creation in sandbox; `connect EACCES 127.0.0.1` on child worker IPC outside sandbox). Using `npx.cmd next dev --webpack` and `npx.cmd next build --webpack` builds cleanly without modifying dependencies or architecture.

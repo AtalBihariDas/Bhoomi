@@ -9,3 +9,5 @@
 - Disabled prototype requests in production by default.
 - Redesigned the existing Bhoomi routes with a shared light design system, adaptive navigation, responsive property grids, and keyboard-friendly overlays.
 - Replaced demo sessions and process-local listing data with Supabase Google OAuth, persistent listing operations, messaging, moderation, favorites, and private image storage.
+- Applied hosted Supabase migrations (`001`–`009`, including `extensions` `search_path` fixes), verified live Google OAuth and two-account acceptance flows, and allowed optional `change_reason` on listing status updates.
+- Closed Phase 3 with final acceptance documentation and Windows `--webpack` dev/build verification guidance.
