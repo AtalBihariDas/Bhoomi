@@ -13,3 +13,4 @@
 - Closed Phase 3 with final acceptance documentation and Windows `--webpack` dev/build verification guidance.
 - Implemented Phase 4 switchable Customer and Property Lister interfaces with separate route groups, header mode switcher, `/saved`, `/tools`, `/inquiries`, `/dashboard` live metrics, `/my-properties`, `/lister/profile`, and unsaved draft preservation.
 - Implemented Phase 5 simplified 3-step property submission wizard, context-sensitive forms, client-side WebP compression, listing quality checker, duplicate warnings, and full listing lifecycle management (`010_phase5_listing_management.sql`).
+- Implemented Phase 6 customer property discovery: extended `bhoomi_search` (`011_phase6_discovery_search.sql`), primary & More Filters drawer, active filter chips, controlled Load More (`12` per batch), clickable `PropertyCard` with `CompareBar`, rule-based recommendations, recently viewed tracking, and enhanced `PropertyDetailPage`.

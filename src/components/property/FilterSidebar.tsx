@@ -1,14 +1,9 @@
 'use client';
 
-// ==============================================================================
-// BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
-// Search Filter Drawer & Sidebar Component
-// ==============================================================================
-
-import { Button, Segmented } from '@/components/ui/primitives';
-import { SearchFilterState, TransactionType, PropertyCategory, FurnishingStatus, SellerType } from '@/types';
+import { Button, Input, Select } from '@/components/ui/primitives';
+import { SearchFilterState, FurnishingStatus, SellerType } from '@/types';
 import { TOP_INDIAN_CITIES } from '@/lib/data/indianCities';
-import { Filter, RotateCcw, Check, ShieldCheck } from 'lucide-react';
+import { Filter, GraduationCap, RotateCcw } from 'lucide-react';
 
 interface FilterSidebarProps {
   filters: SearchFilterState;
@@ -16,24 +11,29 @@ interface FilterSidebarProps {
   onReset: () => void;
 }
 
+const AMENITY_FILTERS = [
+  'Parking',
+  'Wi-Fi',
+  'Food Availability',
+  'Attached Bathroom',
+  'Roommate Availability',
+  'Lift',
+  'Power Backup',
+  '24x7 Security',
+];
+
+const COLLEGE_ANCHORS = [
+  { id: 'iit_bombay', label: 'IIT Bombay (Mumbai)', lat: 19.1334, lng: 72.9133 },
+  { id: 'du_north', label: 'Delhi University North Campus', lat: 28.688, lng: 77.209 },
+  { id: 'iisc_blr', label: 'IISc / Christ (Bengaluru)', lat: 13.0219, lng: 77.5671 },
+  { id: 'iit_madras', label: 'IIT Madras (Chennai)', lat: 12.9915, lng: 80.2337 },
+  { id: 'iiit_hyd', label: 'IIIT / HCU (Hyderabad)', lat: 17.445, lng: 78.3498 },
+  { id: 'sppu_pune', label: 'Savitribai Phule Pune Univ.', lat: 18.5529, lng: 73.8256 },
+];
+
 export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps) {
-  const transactionTypes: { label: string; value: TransactionType | 'all' }[] = [
-    { label: 'All', value: 'all' },
-    { label: 'Buy', value: 'buy' },
-    { label: 'Rent', value: 'rent' },
-    { label: 'Lease', value: 'lease' },
-  ];
-
-  const categories: { label: string; value: PropertyCategory | 'all' }[] = [
-    { label: 'All Types', value: 'all' },
-    { label: 'Apartments', value: 'apartment' },
-    { label: 'Villas', value: 'villa' },
-    { label: 'Plots / Land', value: 'plot_land' },
-    { label: 'Commercial Office', value: 'commercial_office' },
-    { label: 'Penthouse', value: 'penthouse' },
-  ];
-
   const bhkOptions = [1, 2, 3, 4];
+  const bathOptions = [1, 2, 3, 4];
 
   const furnishingOptions: { label: string; value: FurnishingStatus }[] = [
     { label: 'Fully Furnished', value: 'fully_furnished' },
@@ -47,214 +47,282 @@ export function FilterSidebar({ filters, onChange, onReset }: FilterSidebarProps
     { label: 'Builder', value: 'builder' },
   ];
 
-  const toggleBhk = (bhk: number) => {
-    const current = filters.bedrooms || [];
-    const exists = current.includes(bhk);
-    const updated = exists ? current.filter((b) => b !== bhk) : [...current, bhk];
-    onChange({ ...filters, bedrooms: updated, page: 1 });
+  const toggleNumber = (key: 'bedrooms' | 'bathrooms', num: number) => {
+    const current = filters[key] || [];
+    const updated = current.includes(num) ? current.filter((n) => n !== num) : [...current, num];
+    onChange({ ...filters, [key]: updated, page: 1 });
   };
 
   const toggleFurnishing = (val: FurnishingStatus) => {
     const current = filters.furnishing || [];
-    const exists = current.includes(val);
-    const updated = exists ? current.filter((f) => f !== val) : [...current, val];
+    const updated = current.includes(val) ? current.filter((f) => f !== val) : [...current, val];
     onChange({ ...filters, furnishing: updated, page: 1 });
   };
 
-  const toggleSellerType = (val: SellerType) => {
+  const toggleSeller = (val: SellerType) => {
     const current = filters.seller_type || [];
-    const exists = current.includes(val);
-    const updated = exists ? current.filter((s) => s !== val) : [...current, val];
+    const updated = current.includes(val) ? current.filter((s) => s !== val) : [...current, val];
     onChange({ ...filters, seller_type: updated, page: 1 });
   };
 
+  const toggleAmenity = (item: string) => {
+    const current = filters.amenities || [];
+    const updated = current.includes(item) ? current.filter((a) => a !== item) : [...current, item];
+    onChange({ ...filters, amenities: updated, page: 1 });
+  };
+
+  const selectedCampus =
+    COLLEGE_ANCHORS.find((c) => c.lat === filters.college_lat && c.lng === filters.college_lng)?.id ?? '';
+
   return (
-    <div className="ui-card space-y-6 p-4">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-        <div className="flex items-center gap-2 font-bold text-sm text-stone-800">
-          <Filter className="w-4 h-4 text-brand-700" />
-          <span>Filters</span>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--heading)]">
+          <Filter size={16} className="text-[var(--action)]" aria-hidden="true" />
+          <span>More Filters</span>
         </div>
-        <Button variant="quiet" onClick={onReset} className="!px-2">
-          <RotateCcw size={14} aria-hidden="true" /> Reset
+        <Button type="button" variant="quiet" onClick={onReset} className="!min-h-9 !px-2 text-xs">
+          <RotateCcw size={14} aria-hidden="true" /> Clear all
         </Button>
       </div>
 
-      <Segmented
-        label="Listing purpose"
-        options={transactionTypes}
-        value={filters.transaction_type ?? 'all'}
-        onChange={(value) => onChange({ ...filters, transaction_type: value, page: 1 })}
-      />
+      {/* City quick select */}
+      <Select
+        label="City"
+        value={filters.city ?? ''}
+        onChange={(e) => onChange({ ...filters, city: e.target.value || undefined, page: 1 })}
+      >
+        <option value="">All India</option>
+        {TOP_INDIAN_CITIES.map((c) => (
+          <option key={c.id} value={c.name}>
+            {c.name}
+          </option>
+        ))}
+      </Select>
 
-      {/* 2. City Selector */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2" htmlFor="filtersidebar-city">
-          City
-        </label>
-        <select id="filtersidebar-city"
-          value={filters.city || 'all'}
-          onChange={(e) => onChange({ ...filters, city: e.target.value === 'all' ? undefined : e.target.value, page: 1 })}
-          className="w-full text-xs font-medium bg-stone-50 border border-stone-200 rounded-xl px-3 py-2.5 text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-700"
-        >
-          <option value="all">All India (Nationwide)</option>
-          {TOP_INDIAN_CITIES.map((c) => (
-            <option key={c.id} value={c.name}>
-              {c.name} ({c.state})
-            </option>
-          ))}
-        </select>
+      {/* Area range */}
+      <div className="grid grid-cols-2 gap-3">
+        <Input
+          label="Min area (sq.ft)"
+          type="number"
+          min={0}
+          placeholder="e.g. 500"
+          value={filters.min_area ?? ''}
+          onChange={(e) =>
+            onChange({ ...filters, min_area: e.target.value ? Number(e.target.value) : undefined, page: 1 })
+          }
+        />
+        <Input
+          label="Max area (sq.ft)"
+          type="number"
+          min={0}
+          placeholder="e.g. 3000"
+          value={filters.max_area ?? ''}
+          onChange={(e) =>
+            onChange({ ...filters, max_area: e.target.value ? Number(e.target.value) : undefined, page: 1 })
+          }
+        />
       </div>
 
-      {/* 3. Property Category */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-          Property Type
-        </label>
-        <div className="space-y-1">
-          {categories.map((cat) => (
-            <button
-              key={cat.value}
-              onClick={() => onChange({ ...filters, category: cat.value, page: 1 })}
-              className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-between ${
-                (filters.category || 'all') === cat.value
-                  ? 'bg-brand-50 text-brand-800 font-bold'
-                  : 'text-stone-600 hover:bg-stone-50'
-              }`}
-            >
-              <span>{cat.label}</span>
-              {(filters.category || 'all') === cat.value && (
-                <Check className="w-3.5 h-3.5 text-brand-700" />
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 4. Bedrooms (BHK) */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-          Bedrooms (BHK)
-        </label>
-        <div className="grid grid-cols-4 gap-1.5">
-          {bhkOptions.map((bhk) => {
-            const isSelected = filters.bedrooms?.includes(bhk);
+      {/* Bedrooms */}
+      <div className="space-y-2">
+        <span className="block text-xs font-semibold text-[var(--heading)]">Bedrooms (BHK)</span>
+        <div className="flex flex-wrap gap-2">
+          {bhkOptions.map((n) => {
+            const active = filters.bedrooms?.includes(n);
             return (
               <button
-                key={bhk}
-                onClick={() => toggleBhk(bhk)}
-                className={`py-2 rounded-xl text-xs font-bold border transition ${
-                  isSelected
-                    ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800 shadow-sm'
-                    : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
+                key={n}
+                type="button"
+                onClick={() => toggleNumber('bedrooms', n)}
+                className={`min-h-9 rounded-xl border px-3 text-xs font-semibold ${
+                  active
+                    ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                    : 'border-[var(--border)] bg-white text-[var(--body)]'
                 }`}
               >
-                {bhk} {bhk === 4 ? '4+ BHK' : 'BHK'}
+                {n} BHK
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 5. Budget Presets (INR Lakhs & Crores) */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-          Max Budget
-        </label>
-        <div className="grid grid-cols-3 gap-1.5">
-          {[
-            { label: '₹50 L', val: 5000000 },
-            { label: '₹1 Cr', val: 10000000 },
-            { label: '₹2 Cr', val: 20000000 },
-            { label: '₹5 Cr', val: 50000000 },
-            { label: '₹10 Cr', val: 100000000 },
-            { label: 'Any', val: undefined },
-          ].map((preset) => {
-            const isSelected = filters.max_price === preset.val;
+      {/* Bathrooms */}
+      <div className="space-y-2">
+        <span className="block text-xs font-semibold text-[var(--heading)]">Bathrooms</span>
+        <div className="flex flex-wrap gap-2">
+          {bathOptions.map((n) => {
+            const active = filters.bathrooms?.includes(n);
             return (
               <button
-                key={preset.label}
-                onClick={() => onChange({ ...filters, max_price: preset.val, page: 1 })}
-                className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition ${
-                  isSelected
-                    ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800'
-                    : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
+                key={n}
+                type="button"
+                onClick={() => toggleNumber('bathrooms', n)}
+                className={`min-h-9 rounded-xl border px-3 text-xs font-semibold ${
+                  active
+                    ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                    : 'border-[var(--border)] bg-white text-[var(--body)]'
                 }`}
               >
-                {preset.label}
+                {n}+ Bath
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 6. Verified Listings Only Toggle */}
-      <div className="pt-2 border-t border-stone-100">
-        <label className="flex items-center justify-between cursor-pointer p-2 rounded-xl bg-emerald-50/60 border border-emerald-100">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <span className="text-xs font-bold text-emerald-900">Verified Only</span>
-          </div>
+      {/* Furnishing */}
+      <div className="space-y-2">
+        <span className="block text-xs font-semibold text-[var(--heading)]">Furnishing</span>
+        <div className="flex flex-wrap gap-2">
+          {furnishingOptions.map((opt) => {
+            const active = filters.furnishing?.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => toggleFurnishing(opt.value)}
+                className={`min-h-9 rounded-xl border px-3 text-xs font-semibold ${
+                  active
+                    ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                    : 'border-[var(--border)] bg-white text-[var(--body)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Amenities & Student Facilities */}
+      <div className="space-y-2">
+        <span className="block text-xs font-semibold text-[var(--heading)]">
+          Amenities & Student Facilities
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {AMENITY_FILTERS.map((item) => {
+            const active = filters.amenities?.includes(item);
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => toggleAmenity(item)}
+                className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${
+                  active
+                    ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                    : 'border-[var(--border)] bg-white text-[var(--body)]'
+                }`}
+              >
+                {item}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Seller Type */}
+      <div className="space-y-2">
+        <span className="block text-xs font-semibold text-[var(--heading)]">Listed By</span>
+        <div className="flex flex-wrap gap-2">
+          {sellerOptions.map((opt) => {
+            const active = filters.seller_type?.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => toggleSeller(opt.value)}
+                className={`min-h-9 rounded-xl border px-3 text-xs font-semibold ${
+                  active
+                    ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                    : 'border-[var(--border)] bg-white text-[var(--body)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Toggles: Owner-only, Negotiable, Verified, Student */}
+      <div className="space-y-2.5 border-t border-[var(--border)] pt-3 text-sm">
+        <label className="flex items-center gap-2">
           <input
             type="checkbox"
-            checked={filters.is_verified_only || false}
-            onChange={(e) => onChange({ ...filters, is_verified_only: e.target.checked, page: 1 })}
-            className="w-4 h-4 accent-emerald-700 rounded cursor-pointer"
+            checked={Boolean(filters.is_negotiable_only)}
+            onChange={(e) => onChange({ ...filters, is_negotiable_only: e.target.checked, page: 1 })}
           />
+          Negotiable price only
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={Boolean(filters.is_verified_only)}
+            onChange={(e) => onChange({ ...filters, is_verified_only: e.target.checked, page: 1 })}
+          />
+          Verified listings only
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={Boolean(filters.is_student_only)}
+            onChange={(e) => onChange({ ...filters, is_student_only: e.target.checked, page: 1 })}
+          />
+          Student accommodation / PG / Hostel
         </label>
       </div>
 
-      {/* 7. Furnishing Status */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-          Furnishing
-        </label>
-        <div className="space-y-1.5">
-          {furnishingOptions.map((f) => {
-            const isSelected = filters.furnishing?.includes(f.value);
-            return (
-              <label
-                key={f.value}
-                className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium text-stone-700"
-              >
-                <input
-                  type="checkbox"
-                  checked={isSelected || false}
-                  onChange={() => toggleFurnishing(f.value)}
-                  className="rounded border-stone-300 accent-brand-800"
-                />
-                <span>{f.label}</span>
-              </label>
-            );
-          })}
+      {/* Student & College Distance */}
+      <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--sage)] p-3.5">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--heading)]">
+          <GraduationCap size={15} className="text-[var(--action)]" aria-hidden="true" />
+          Student Discovery & College Proximity
         </div>
-      </div>
-
-      {/* 8. Listed By (Seller Type) */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-          Listed By
-        </label>
-        <div className="space-y-1.5">
-          {sellerOptions.map((s) => {
-            const isSelected = filters.seller_type?.includes(s.value);
-            return (
-              <label
-                key={s.value}
-                className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium text-stone-700"
-              >
-                <input
-                  type="checkbox"
-                  checked={isSelected || false}
-                  onChange={() => toggleSellerType(s.value)}
-                  className="rounded border-stone-300 accent-brand-800"
-                />
-                <span>{s.label}</span>
-              </label>
-            );
-          })}
-        </div>
+        <Input
+          label="Max Security Deposit (₹)"
+          type="number"
+          min={0}
+          placeholder="e.g. 25000"
+          value={filters.max_deposit ?? ''}
+          onChange={(e) =>
+            onChange({ ...filters, max_deposit: e.target.value ? Number(e.target.value) : undefined, page: 1 })
+          }
+        />
+        <Select
+          label="Near College / Campus"
+          value={selectedCampus}
+          onChange={(e) => {
+            const match = COLLEGE_ANCHORS.find((c) => c.id === e.target.value);
+            onChange({
+              ...filters,
+              college_lat: match?.lat,
+              college_lng: match?.lng,
+              max_distance_km: match ? filters.max_distance_km ?? 5 : undefined,
+              page: 1,
+            });
+          }}
+        >
+          <option value="">Any location</option>
+          {COLLEGE_ANCHORS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+        {filters.college_lat !== undefined && (
+          <Select
+            label="Max Straight-Line Distance (approx.)"
+            value={String(filters.max_distance_km ?? 5)}
+            onChange={(e) => onChange({ ...filters, max_distance_km: Number(e.target.value), page: 1 })}
+          >
+            <option value="2">Within 2 km (straight-line)</option>
+            <option value="5">Within 5 km (straight-line)</option>
+            <option value="10">Within 10 km (straight-line)</option>
+            <option value="20">Within 20 km (straight-line)</option>
+          </Select>
+        )}
       </div>
     </div>
   );

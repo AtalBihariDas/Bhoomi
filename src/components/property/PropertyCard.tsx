@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/lib/auth/context';
+import { useCompare } from '@/lib/compare/context';
 import { useRouter } from 'next/navigation';
 import { Status } from '@/components/ui/primitives';
 import { Property } from '@/types';
@@ -23,9 +24,8 @@ import {
   Maximize2,
   MapPin,
   ShieldCheck,
-  CheckCircle2,
   Heart,
-  MessageCircle,
+  GitCompareArrows,
   ExternalLink,
 } from 'lucide-react';
 
@@ -43,10 +43,12 @@ export function PropertyCard({
   onClick,
 }: PropertyCardProps) {
   const { user, favoriteIds, toggleFavorite } = useAuth();
+  const { isCompared, toggleCompare } = useCompare();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [favoriteError, setFavoriteError] = useState('');
   const isFavorited = favoriteIds.includes(property.id);
+  const compared = isCompared(property.id);
 
   async function saveFavorite() {
     if (!user) {
@@ -80,7 +82,12 @@ export function PropertyCard({
     <div
       onMouseEnter={() => onHover && onHover(property.id)}
       onMouseLeave={() => onHover && onHover(null)}
-      className={`ui-card group flex flex-col overflow-hidden transition-shadow duration-300 ${
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a,button')) return;
+        if (onClick) onClick(property);
+        else router.push(`/properties/${property.id}`);
+      }}
+      className={`ui-card group flex cursor-pointer flex-col overflow-hidden transition-shadow duration-300 ${
         isHighlighted
           ? 'border-brand-700 shadow-[var(--shadow)] ring-2 ring-brand-700/30 -translate-y-1'
           : 'border-stone-200 hover:shadow-[var(--shadow-raised)]'
@@ -98,14 +105,29 @@ export function PropertyCard({
         />
 
         <div className="absolute left-3 top-3 z-10">
-          <Status>{property.transaction_type === 'buy' ? 'For sale' : property.transaction_type === 'rent' ? 'For rent' : property.transaction_type === 'pg' ? 'PG' : 'For lease'}</Status>
+          <Status>
+            {property.status === 'sold'
+              ? 'Sold'
+              : property.status === 'rented'
+                ? 'Rented'
+                : property.transaction_type === 'buy'
+                  ? 'For sale'
+                  : property.transaction_type === 'rent'
+                    ? 'For rent'
+                    : property.transaction_type === 'pg'
+                      ? 'PG / Student'
+                      : 'For lease'}
+          </Status>
         </div>
 
         {/* Favorite Button */}
         <button
           type="button"
           disabled={saving}
-          onClick={() => void saveFavorite()}
+          onClick={(e) => {
+            e.stopPropagation();
+            void saveFavorite();
+          }}
           className={`absolute top-3 right-3 grid min-h-11 min-w-11 place-items-center rounded-xl backdrop-blur-md transition z-10 ${
             isFavorited
               ? 'bg-rose-50 text-rose-600'
@@ -156,10 +178,12 @@ export function PropertyCard({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 font-medium">
-              <Bath className="w-4 h-4 text-brand-700 shrink-0" />
-              <span>{property.attributes?.bathrooms || 1} Baths</span>
-            </div>
+            {property.attributes?.bathrooms !== undefined && property.attributes.bathrooms > 0 && (
+              <div className="flex items-center gap-1.5 font-medium">
+                <Bath className="w-4 h-4 text-brand-700 shrink-0" />
+                <span>{property.attributes.bathrooms} Baths</span>
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 font-medium">
               <Maximize2 className="w-4 h-4 text-brand-700 shrink-0" />
@@ -180,12 +204,27 @@ export function PropertyCard({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleCompare(property);
+              }}
+              aria-pressed={compared}
+              aria-label={compared ? 'Remove from compare' : 'Add to compare'}
+              className={`ui-button !min-h-9 !px-2.5 text-xs ${
+                compared ? 'bg-[var(--sage)] text-[var(--action)]' : 'ui-button-secondary'
+              }`}
+            >
+              <GitCompareArrows size={14} aria-hidden="true" />
+              <span>{compared ? 'Added' : 'Compare'}</span>
+            </button>
 
             <Link
               href={`/properties/${property.id}`}
-              className="ui-button ui-button-primary !px-3"
+              className="ui-button ui-button-primary !min-h-9 !px-3 text-xs"
             >
-              <span>View Details</span>
+              <span>View</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>

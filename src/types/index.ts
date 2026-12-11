@@ -247,17 +247,27 @@ export interface SearchFilterState {
   category?: PropertyCategory | 'all';
   min_price?: number;
   max_price?: number;
+  min_area?: number;
+  max_area?: number;
+  max_deposit?: number;
   bedrooms?: number[];
+  bathrooms?: number[];
   furnishing?: FurnishingStatus[];
   seller_type?: SellerType[];
+  amenities?: string[];
   is_verified_only?: boolean;
+  is_negotiable_only?: boolean;
+  is_student_only?: boolean;
+  college_lat?: number;
+  college_lng?: number;
+  max_distance_km?: number;
   bounds?: {
     north: number;
     south: number;
     east: number;
     west: number;
   };
-  sort_by?: 'newest' | 'price_asc' | 'price_desc' | 'relevance';
+  sort_by?: 'newest' | 'price_asc' | 'price_desc' | 'area_desc' | 'relevance';
   page?: number;
   limit?: number;
 }

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import './globals.css';
 import { sessionProfile } from '@/lib/supabase/server';
 import { AuthProvider } from '@/lib/auth/context';
+import { CompareProvider } from '@/lib/compare/context';
 import { ModeProvider, type AppMode } from '@/lib/mode/context';
 
 export const metadata: Metadata = {
@@ -26,7 +27,9 @@ export default async function RootLayout({
     <html lang="en">
       <body>
         <AuthProvider profile={profile}>
-          <ModeProvider initialMode={initialMode}>{children}</ModeProvider>
+          <CompareProvider>
+            <ModeProvider initialMode={initialMode}>{children}</ModeProvider>
+          </CompareProvider>
         </AuthProvider>
       </body>
     </html>

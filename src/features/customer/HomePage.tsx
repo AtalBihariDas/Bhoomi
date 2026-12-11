@@ -8,6 +8,7 @@ import { ArrowRight, Calculator, IndianRupee, MapPin, Ruler, Search, ShieldCheck
 import { PropertyGrid } from '@/components/property/PropertyGrid';
 import { Card, Button, EmptyState, Input, ListingSkeleton, Segmented, Select } from '@/components/ui/primitives';
 import { TOP_INDIAN_CITIES } from '@/lib/data/indianCities';
+import { buildRecommendationParams, getRecentlyViewed } from '@/lib/personalization/storage';
 import type { Property } from '@/types';
 
 const intents = [
@@ -29,20 +30,23 @@ export default function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const recent = getRecentlyViewed();
+    const recParams = buildRecommendationParams(recent);
+
     Promise.all([
       fetch('/api/properties?limit=8', { signal: controller.signal }).then(async (r) => {
         if (!r.ok) throw new Error('Property search is unavailable');
         return r.json();
       }),
-      fetch('/api/properties?verified=true&limit=4', { signal: controller.signal }).then(async (r) =>
+      fetch(`/api/properties?${recParams.toString()}`, { signal: controller.signal }).then(async (r) =>
         r.ok ? r.json() : { data: [] }
       ),
     ])
-      .then(([recentRes, verifiedRes]) => {
+      .then(([recentRes, recRes]) => {
         const recentList = (recentRes.data ?? []) as Property[];
-        const verifiedList = (verifiedRes.data ?? []) as Property[];
+        const recList = (recRes.data ?? []) as Property[];
         setProperties(recentList);
-        setRecommended(verifiedList.length > 0 ? verifiedList : recentList.slice(0, 4));
+        setRecommended(recList.length > 0 ? recList : recentList.slice(0, 4));
         setStatus('ready');
       })
       .catch(() => {
