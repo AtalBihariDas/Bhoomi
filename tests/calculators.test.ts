@@ -51,4 +51,30 @@ describe('Financial calculators', () => {
     expect(aff.maxLoanAmount).toBe(0);
     expect(aff.maxPropertyBudget).toBe(500000);
   });
+
+  it('guards against NaN, Infinity, and negative boundary inputs', () => {
+    expect(calculateEmi({ principal: Number.NaN, annualRatePercent: 8.5, tenureYears: 20 })).toEqual({
+      monthlyEmi: 0,
+      totalInterest: 0,
+      totalPayment: 0,
+    });
+    expect(calculateEmi({ principal: -500000, annualRatePercent: Number.POSITIVE_INFINITY, tenureYears: 10 })).toEqual({
+      monthlyEmi: 0,
+      totalInterest: 0,
+      totalPayment: 0,
+    });
+    expect(
+      calculateAffordability({
+        monthlyIncome: Number.NaN,
+        existingEmis: -1000,
+        annualRatePercent: 0,
+        tenureYears: 0,
+        downPayment: Number.POSITIVE_INFINITY,
+      })
+    ).toEqual({
+      maxMonthlyEmi: 0,
+      maxLoanAmount: 0,
+      maxPropertyBudget: 0,
+    });
+  });
 });

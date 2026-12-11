@@ -10,20 +10,31 @@ export interface EmiResult {
   totalPayment: number;
 }
 
+function finitePositive(value: number): number {
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 export function calculateEmi({ principal, annualRatePercent, tenureYears }: EmiInput): EmiResult {
-  if (principal <= 0 || tenureYears <= 0) {
+  const safePrincipal = finitePositive(principal);
+  const safeTenure = finitePositive(tenureYears);
+  const safeRate = finitePositive(annualRatePercent);
+
+  if (safePrincipal === 0 || safeTenure === 0) {
     return { monthlyEmi: 0, totalInterest: 0, totalPayment: 0 };
   }
-  const months = Math.round(tenureYears * 12);
-  if (annualRatePercent <= 0) {
-    const monthlyEmi = Math.round(principal / months);
-    return { monthlyEmi, totalInterest: 0, totalPayment: Math.round(principal) };
+  const months = Math.max(1, Math.round(safeTenure * 12));
+  if (safeRate === 0) {
+    const monthlyEmi = Math.round(safePrincipal / months);
+    return { monthlyEmi, totalInterest: 0, totalPayment: Math.round(safePrincipal) };
   }
-  const r = annualRatePercent / 12 / 100;
+  const r = safeRate / 12 / 100;
   const factor = Math.pow(1 + r, months);
-  const emi = (principal * r * factor) / (factor - 1);
+  if (!Number.isFinite(factor) || factor <= 1) {
+    return { monthlyEmi: 0, totalInterest: 0, totalPayment: 0 };
+  }
+  const emi = (safePrincipal * r * factor) / (factor - 1);
   const totalPayment = emi * months;
-  const totalInterest = Math.max(0, totalPayment - principal);
+  const totalInterest = Math.max(0, totalPayment - safePrincipal);
   return {
     monthlyEmi: Math.round(emi),
     totalInterest: Math.round(totalInterest),
@@ -52,26 +63,34 @@ export function calculateAffordability({
   tenureYears,
   downPayment,
 }: AffordabilityInput): AffordabilityResult {
-  if (monthlyIncome <= 0 || tenureYears <= 0) {
-    return { maxMonthlyEmi: 0, maxLoanAmount: 0, maxPropertyBudget: Math.max(0, Math.round(downPayment)) };
+  const safeIncome = finitePositive(monthlyIncome);
+  const safeExisting = finitePositive(existingEmis);
+  const safeTenure = finitePositive(tenureYears);
+  const safeRate = finitePositive(annualRatePercent);
+  const safeDownPayment = Math.round(finitePositive(downPayment));
+
+  if (safeIncome === 0 || safeTenure === 0) {
+    return { maxMonthlyEmi: 0, maxLoanAmount: 0, maxPropertyBudget: safeDownPayment };
   }
   // Standard Indian lending guideline: up to 50% of gross monthly income minus existing EMIs.
-  const maxMonthlyEmi = Math.max(0, Math.round(monthlyIncome * 0.5 - Math.max(0, existingEmis)));
+  const maxMonthlyEmi = Math.max(0, Math.round(safeIncome * 0.5 - safeExisting));
   if (maxMonthlyEmi === 0) {
-    return { maxMonthlyEmi: 0, maxLoanAmount: 0, maxPropertyBudget: Math.max(0, Math.round(downPayment)) };
+    return { maxMonthlyEmi: 0, maxLoanAmount: 0, maxPropertyBudget: safeDownPayment };
   }
-  const months = Math.round(tenureYears * 12);
+  const months = Math.max(1, Math.round(safeTenure * 12));
   let maxLoanAmount = 0;
-  if (annualRatePercent <= 0) {
+  if (safeRate === 0) {
     maxLoanAmount = maxMonthlyEmi * months;
   } else {
-    const r = annualRatePercent / 12 / 100;
+    const r = safeRate / 12 / 100;
     const factor = Math.pow(1 + r, months);
-    maxLoanAmount = Math.round((maxMonthlyEmi * (factor - 1)) / (r * factor));
+    maxLoanAmount = Number.isFinite(factor) && factor > 1
+      ? Math.round((maxMonthlyEmi * (factor - 1)) / (r * factor))
+      : maxMonthlyEmi * months;
   }
   return {
     maxMonthlyEmi,
     maxLoanAmount,
-    maxPropertyBudget: maxLoanAmount + Math.max(0, Math.round(downPayment)),
+    maxPropertyBudget: maxLoanAmount + safeDownPayment,
   };
 }

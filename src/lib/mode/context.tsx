@@ -18,9 +18,9 @@ function isListerPath(pathname: string): boolean {
   );
 }
 
-const ModeContext = createContext({
-  mode: 'customer' as AppMode,
-  setMode: (_next: AppMode) => {},
+const ModeContext = createContext<{ mode: AppMode; setMode: (next: AppMode) => void }>({
+  mode: 'customer',
+  setMode: () => {},
 });
 
 export function ModeProvider({
@@ -32,17 +32,6 @@ export function ModeProvider({
 }) {
   const pathname = usePathname();
   const [savedMode, setSavedMode] = useState<AppMode>(initialMode);
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored === 'customer' || stored === 'lister') {
-        setSavedMode(stored);
-      }
-    } catch {
-      // Ignore storage access errors.
-    }
-  }, []);
 
   useEffect(() => {
     const derived: AppMode = isListerPath(pathname) ? 'lister' : 'customer';

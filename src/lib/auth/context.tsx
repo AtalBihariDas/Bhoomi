@@ -17,10 +17,7 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
   const userId = profile?.id;
 
   const refreshNotifications = useCallback(async () => {
-    if (!userId) {
-      setUnreadNotifications(0);
-      return;
-    }
+    if (!userId) return;
     try {
       const res = await fetch('/api/notifications');
       const result = await res.json();
@@ -33,29 +30,27 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
   }, [userId]);
 
   useEffect(() => {
+    if (!userId) return;
     const controller = new AbortController();
-    if (userId) {
-      fetch('/api/favorites', { signal: controller.signal })
-        .then((response) => response.json())
-        .then((result) => {
-          if (result.success && !controller.signal.aborted) {
-            setFavoriteIds(result.data.map((row: { property_id: string }) => row.property_id));
-          }
-        })
-        .catch(() => {});
 
-      fetch('/api/notifications', { signal: controller.signal })
-        .then((response) => response.json())
-        .then((result) => {
-          if (result.success && Array.isArray(result.data) && !controller.signal.aborted) {
-            setUnreadNotifications(result.data.filter((n: { read_at: string | null }) => !n.read_at).length);
-          }
-        })
-        .catch(() => {});
-    } else {
-      setFavoriteIds([]);
-      setUnreadNotifications(0);
-    }
+    fetch('/api/favorites', { signal: controller.signal })
+      .then((response) => response.json())
+      .then((result) => {
+        if (result.success && !controller.signal.aborted) {
+          setFavoriteIds(result.data.map((row: { property_id: string }) => row.property_id));
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/notifications', { signal: controller.signal })
+      .then((response) => response.json())
+      .then((result) => {
+        if (result.success && Array.isArray(result.data) && !controller.signal.aborted) {
+          setUnreadNotifications(result.data.filter((n: { read_at: string | null }) => !n.read_at).length);
+        }
+      })
+      .catch(() => {});
+
     return () => controller.abort();
   }, [userId]);
 
@@ -70,7 +65,15 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
   }
 
   return (
-    <AuthContext.Provider value={{ user: profile, favoriteIds, unreadNotifications, toggleFavorite, refreshNotifications }}>
+    <AuthContext.Provider
+      value={{
+        user: profile,
+        favoriteIds: userId ? favoriteIds : [],
+        unreadNotifications: userId ? unreadNotifications : 0,
+        toggleFavorite,
+        refreshNotifications,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
