@@ -8,6 +8,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/lib/auth/context';
+import { useCompare } from '@/lib/compare/context';
+import { recordRecentlyViewed } from '@/lib/personalization/storage';
+import { calculateEmi } from '@/features/calculators/financial';
+import { convertArea } from '@/features/calculators/area';
 import { Property } from '@/types';
 import { PropertyGallery } from '@/components/property/PropertyGallery';
 import { PropertyInquiryModal } from '@/components/property/PropertyInquiryModal';
@@ -15,27 +20,20 @@ import { ReportModal } from '@/components/property/ReportModal';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import {
   formatIndianPrice,
+  formatIndianNumber,
   formatPricePerSqFt,
   formatArea,
-  formatIndianDate,
 } from '@/lib/formatters';
 import {
   Bed,
-  Bath,
   Maximize2,
   MapPin,
   ShieldCheck,
-  CheckCircle2,
-  Calendar,
-  Building,
-  Compass,
-  FileText,
   AlertTriangle,
-  MessageCircle,
-  Phone,
   Share2,
+  Heart,
+  GitCompareArrows,
   Lock,
-  Eye,
   Check,
   ChevronRight,
 } from 'lucide-react';
@@ -45,10 +43,13 @@ export default function PropertyDetailPage() {
   const router = useRouter();
   const id = params?.id as string;
 
+  const { user, favoriteIds, toggleFavorite } = useAuth();
+  const { isCompared, toggleCompare } = useCompare();
   const [similarListings, setSimilarListings] = useState<Property[]>([]);
   const [property, setProperty] = useState<Property | null>(null);
   const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [shareNote, setShareNote] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export default function PropertyDetailPage() {
         const data = await res.json();
         setProperty(res.ok && data.success ? data.data : null);
         if (res.ok && data.data) {
+          recordRecentlyViewed(data.data);
           const category = encodeURIComponent(data.data.property_category);
           void fetch(`/api/properties?category=${category}&limit=4`).then((reply) => reply.json())
             .then((result) => setSimilarListings((result.data ?? []).filter((item: Property) => item.id !== data.data.id).slice(0,3)))
@@ -103,10 +105,34 @@ export default function PropertyDetailPage() {
 
   const isRent = property.transaction_type === 'rent';
   const isLease = property.transaction_type === 'lease';
-  const priceDisplay = formatIndianPrice(property.price, { perMonth: isRent || isLease });
+  const isPg = property.transaction_type === 'pg';
+  const isRental = isRent || isLease || isPg;
+  const isLand = property.property_category === 'plot_land' || property.property_category === 'commercial_land';
+  const priceDisplay = formatIndianPrice(property.price, { perMonth: isRental });
   const pricePerSqFt = property.attributes?.carpet_area
     ? formatPricePerSqFt(property.price, property.attributes.carpet_area)
     : '';
+  const totalMonthlyRental = isRental ? property.price + (property.maintenance_charge || 0) : 0;
+  const isFavorited = favoriteIds.includes(property.id);
+  const compared = isCompared(property.id);
+  const sampleEmi = !isRental
+    ? calculateEmi({ principal: Math.round(property.price * 0.8), annualRatePercent: 8.5, tenureYears: 20 })
+    : null;
+
+  async function handleShare() {
+    try {
+      const url = window.location.href;
+      if (navigator.share) {
+        await navigator.share({ title: property?.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShareNote('Link copied');
+        setTimeout(() => setShareNote(''), 2500);
+      }
+    } catch {
+      // Ignore share cancellation.
+    }
+  }
 
   return (
     <div className="page-shell py-8 space-y-10">
@@ -361,19 +387,57 @@ export default function PropertyDetailPage() {
                   {property.maintenance_charge ? `₹${property.maintenance_charge} / mo` : 'Included'}
                 </span>
               </div>
-              {isRent && (
-                <div className="flex justify-between">
-                  <span>Security Deposit:</span>
-                  <span className="font-bold text-stone-800">
-                    {formatIndianPrice(property.security_deposit || 0)}
-                  </span>
-                </div>
+              {isRental && (
+                <>
+                  <div className="flex justify-between">
+                    <span>Total Monthly Cost:</span>
+                    <span className="font-bold text-[var(--action)]">
+                      ₹{formatIndianNumber(totalMonthlyRental)} / mo
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Security Deposit:</span>
+                    <span className="font-bold text-stone-800">
+                      {formatIndianPrice(property.security_deposit || 0)}
+                    </span>
+                  </div>
+                </>
               )}
               <div className="flex justify-between">
                 <span>Price Negotiable:</span>
                 <span className="font-bold text-stone-800">{property.is_negotiable ? 'Yes' : 'Fixed'}</span>
               </div>
+              <div className="flex justify-between">
+                <span>Listed By:</span>
+                <span className="font-bold capitalize text-stone-800">{property.seller_type}</span>
+              </div>
             </div>
+
+            {sampleEmi && (
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--sage)] p-3 text-xs space-y-1">
+                <div className="flex items-center justify-between font-semibold text-[var(--heading)]">
+                  <span>Est. EMI (80% loan, 8.5%, 20 yrs)</span>
+                  <span>₹{formatIndianNumber(sampleEmi.monthlyEmi)} / mo</span>
+                </div>
+                <Link href="/tools" className="inline-block font-semibold text-[var(--action)] underline">
+                  Customize in EMI Calculator →
+                </Link>
+              </div>
+            )}
+
+            {isLand && property.attributes?.carpet_area && (
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--sage)] p-3 text-xs space-y-1">
+                <p className="font-semibold text-[var(--heading)]">Area Conversion</p>
+                <p className="text-[var(--muted)]">
+                  {Math.round(convertArea(property.attributes.carpet_area, property.attributes.area_unit, 'sq_ft')).toLocaleString('en-IN')} sq.ft •{' '}
+                  {convertArea(property.attributes.carpet_area, property.attributes.area_unit, 'sq_yard').toFixed(1)} Gaj •{' '}
+                  {convertArea(property.attributes.carpet_area, property.attributes.area_unit, 'acre').toFixed(3)} Acre
+                </p>
+                <Link href="/tools" className="inline-block font-semibold text-[var(--action)] underline">
+                  Open Land Area Converter →
+                </Link>
+              </div>
+            )}
 
             {/* Action Buttons */}
             <div className="space-y-2.5 pt-2">
@@ -384,6 +448,46 @@ export default function PropertyDetailPage() {
                 Send Inquiry &amp; Request Visit
               </button>
 
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      router.push(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
+                      return;
+                    }
+                    void toggleFavorite(property.id, !isFavorited);
+                  }}
+                  className="ui-button ui-button-secondary !min-h-10 text-xs"
+                >
+                  <Heart size={14} className={isFavorited ? 'fill-rose-600 text-rose-600' : ''} />
+                  <span>{isFavorited ? 'Saved' : 'Save'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleCompare(property)}
+                  className="ui-button ui-button-secondary !min-h-10 text-xs"
+                >
+                  <GitCompareArrows size={14} />
+                  <span>{compared ? 'Compared' : 'Compare'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="ui-button ui-button-secondary !min-h-10 text-xs"
+                >
+                  <Share2 size={14} />
+                  <span>{shareNote || 'Share'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReportModalOpen(true)}
+                  className="ui-button ui-button-secondary !min-h-10 text-xs text-red-700"
+                >
+                  <AlertTriangle size={14} />
+                  <span>Report</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

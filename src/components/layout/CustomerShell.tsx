@@ -6,6 +6,7 @@ import { Calculator, Compass, Heart, House, MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Header } from './Header';
 import { Footer } from './Footer';
+import { CompareBar } from '@/components/property/CompareBar';
 
 const mobileLinks = [
   { label: 'Home', href: '/', icon: House },
@@ -24,6 +25,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">
         {children}
       </main>
+      <CompareBar />
       <Footer />
       <nav
         aria-label="Customer mobile navigation"
