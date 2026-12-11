@@ -11,3 +11,4 @@
 - Replaced demo sessions and process-local listing data with Supabase Google OAuth, persistent listing operations, messaging, moderation, favorites, and private image storage.
 - Applied hosted Supabase migrations (`001`–`009`, including `extensions` `search_path` fixes), verified live Google OAuth and two-account acceptance flows, and allowed optional `change_reason` on listing status updates.
 - Closed Phase 3 with final acceptance documentation and Windows `--webpack` dev/build verification guidance.
+- Implemented Phase 4 switchable Customer and Property Lister interfaces with separate route groups, header mode switcher, `/saved`, `/tools`, `/inquiries`, `/dashboard` live metrics, `/my-properties`, `/lister/profile`, and unsaved draft preservation.
