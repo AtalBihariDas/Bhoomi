@@ -18,6 +18,7 @@ import { PropertyGallery } from '@/components/property/PropertyGallery';
 import { PropertyInquiryModal } from '@/components/property/PropertyInquiryModal';
 import { ReportModal } from '@/components/property/ReportModal';
 import { PropertyCard } from '@/components/property/PropertyCard';
+import { PropertyDetailMap } from '@/features/maps/PropertyDetailMap';
 import {
   formatIndianPrice,
   formatIndianNumber,
@@ -341,25 +342,13 @@ export default function PropertyDetailPage() {
               )}
             </div>
 
-            <div className="aspect-[21/9] w-full rounded-xl bg-stone-100 border border-stone-200 relative overflow-hidden flex items-center justify-center">
-              {/* Map snapshot placeholder with coordinates pill */}
-              <div className="absolute inset-0 bg-[radial-gradient(#173F35_1px,transparent_1px)] [background-size:12px_12px] opacity-15" />
-              <div className="relative text-center p-4 bg-white/95 rounded-2xl border border-stone-200 shadow-lg max-w-sm space-y-1.5 backdrop-blur-sm">
-                <MapPin className="w-6 h-6 text-brand-700 mx-auto" />
-                <div className="font-bold text-xs text-stone-900">
-                  {property.location?.locality}, {property.location?.city}
-                </div>
-                <p className="text-[11px] text-stone-500 leading-snug">
-                  Coordinates: {property.location?.latitude.toFixed(4)}, {property.location?.longitude.toFixed(4)}
-                </p>
-                <Link
-                  href={`/properties?city=${property.location?.city}`}
-                  className="inline-block mt-2 text-[11px] font-bold text-brand-800 underline"
-                >
-                  View in Synchronized Interactive Map &rarr;
-                </Link>
-              </div>
-            </div>
+            <PropertyDetailMap
+              latitude={property.location?.latitude || 20.5937}
+              longitude={property.location?.longitude || 78.9629}
+              locality={property.location?.locality || ''}
+              city={property.location?.city || ''}
+              hideExactAddress={Boolean(property.location?.hide_exact_address)}
+            />
           </div>
         </div>
 

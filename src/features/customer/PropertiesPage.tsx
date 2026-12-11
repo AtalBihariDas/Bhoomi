@@ -383,18 +383,15 @@ function SearchResults() {
       <div className={`grid min-w-0 gap-5 ${view === 'split' ? 'xl:grid-cols-2' : ''}`}>
         {view !== 'map' && cards}
         {view !== 'list' && (
-          <div className="h-[min(68dvh,38rem)] min-h-72 min-w-0">
+          <div className={`${view === 'map' ? 'h-[72dvh] min-h-80' : 'h-[min(68dvh,38rem)] min-h-72'} min-w-0`}>
             <PropertyMap
               properties={properties}
               highlightedPropertyId={highlight}
               onSelectProperty={(property) => setHighlight(property.id)}
-              onBoundsChange={
-                view === 'split'
-                  ? (bounds) => {
-                      viewportFilter.current = { city: filters.city, bounds };
-                    }
-                  : undefined
-              }
+              onBoundsChange={(bounds) => {
+                viewportFilter.current = { city: filters.city, bounds };
+                setAttempt((v) => v + 1);
+              }}
             />
           </div>
         )}

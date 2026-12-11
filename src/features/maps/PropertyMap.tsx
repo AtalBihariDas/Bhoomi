@@ -1,25 +1,28 @@
 'use client';
 
-// ==============================================================================
-// BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
-// Real Google Maps Integration with Synchronized Price Markers & Viewport Sync
-// ==============================================================================
-
-import React, { useEffect, useRef, useState } from 'react';
-import { Property } from '@/types';
-import { formatIndianPrice } from '@/lib/formatters';
-import { googleMapsApiKey } from '@/lib/config/public';
-import { loadGoogleMaps } from './googleMaps';
-import { MapPin, Key, X } from 'lucide-react';
-import Image from 'next/image';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import type L from 'leaflet';
+import { LocateFixed, MapPin, RefreshCw, Search, X } from 'lucide-react';
+import { mapAttribution, mapTileUrl } from '@/lib/config/public';
+import { formatIndianPrice } from '@/lib/formatters';
+import type { Property } from '@/types';
+import { clusterPropertiesByGrid, formatMarkerPrice, haversineDistanceKm } from './mapUtils';
+
+export interface MapBounds {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}
 
 interface PropertyMapProps {
   properties: Property[];
   highlightedPropertyId: string | null;
   onSelectProperty?: (property: Property) => void;
-  onBoundsChange?: (bounds: { north: number; south: number; east: number; west: number }) => void;
-  center?: [number, number]; // [lat, lng]
+  onBoundsChange?: (bounds: MapBounds) => void;
+  center?: [number, number];
   zoom?: number;
   className?: string;
 }
@@ -29,262 +32,413 @@ export function PropertyMap({
   highlightedPropertyId,
   onSelectProperty,
   onBoundsChange,
-  center = [20.5937, 78.9629], // Center of India
+  center = [20.5937, 78.9629],
   zoom = 5,
   className = 'h-full w-full',
 }: PropertyMapProps) {
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const googleMapRef = useRef<google.maps.Map | null>(null);
-  const markersRef = useRef<{ [key: string]: google.maps.Marker }>({});
-
-  const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-
-
-  // Initialize Google Maps
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const leafletRef = useRef<typeof L | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const radiusCircleRef = useRef<L.Circle | null>(null);
+  const hasFittedInitialRef = useRef(false);
+  const onSelectRef = useRef(onSelectProperty);
   useEffect(() => {
-    let isMounted = true;
+    onSelectRef.current = onSelectProperty;
+  }, [onSelectProperty]);
 
-    async function initGoogleMap() {
-      if (!mapContainerRef.current) return;
+  const [currentZoom, setCurrentZoom] = useState(zoom);
+  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [pendingBounds, setPendingBounds] = useState<MapBounds | null>(null);
+  const [tileError, setTileError] = useState(false);
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number>(0);
+  const [locationNotice, setLocationNotice] = useState('');
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const touchStartYRef = useRef<number | null>(null);
 
-      if (!googleMapsApiKey) {
-        setLoadError('API_KEY_MISSING');
-        return;
+  // Filter properties by active radius around user location if enabled
+  const visibleProperties =
+    userLocation && radiusKm > 0
+      ? properties.filter((p) => {
+          const lat = p.location?.latitude;
+          const lng = p.location?.longitude;
+          if (typeof lat !== 'number' || typeof lng !== 'number') return false;
+          return haversineDistanceKm(userLocation[0], userLocation[1], lat, lng) <= radiusKm;
+        })
+      : properties;
+
+  // Initialize Leaflet map client-side
+  useEffect(() => {
+    let active = true;
+    let resizeObserver: ResizeObserver | null = null;
+
+    async function init() {
+      if (!containerRef.current || mapRef.current) return;
+      const leaflet = (await import('leaflet')).default;
+      if (!active || !containerRef.current) return;
+
+      leafletRef.current = leaflet;
+      const map = leaflet.map(containerRef.current, {
+        center,
+        zoom,
+        zoomControl: true,
+      });
+
+      const tiles = leaflet.tileLayer(mapTileUrl, {
+        attribution: mapAttribution,
+        maxZoom: 19,
+      });
+      tiles.on('tileerror', () => {
+        if (active) setTileError(true);
+      });
+      tiles.on('tileload', () => {
+        if (active) setTileError(false);
+      });
+      tiles.addTo(map);
+
+      const group = leaflet.layerGroup().addTo(map);
+      mapRef.current = map;
+      layerGroupRef.current = group;
+
+      map.on('zoomend', () => {
+        if (!active) return;
+        setCurrentZoom(map.getZoom());
+      });
+
+      map.on('moveend', () => {
+        if (!active || !onBoundsChange) return;
+        const b = map.getBounds();
+        setPendingBounds({
+          north: Number(b.getNorth().toFixed(4)),
+          south: Number(b.getSouth().toFixed(4)),
+          east: Number(b.getEast().toFixed(4)),
+          west: Number(b.getWest().toFixed(4)),
+        });
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          map.invalidateSize({ animate: false });
+        });
+        resizeObserver.observe(containerRef.current);
       }
 
-      try {
-        const { Map } = await loadGoogleMaps();
-
-        if (!isMounted || !mapContainerRef.current) return;
-
-        // Custom real estate styling
-        const customStyles: google.maps.MapTypeStyle[] = [
-          {
-            featureType: 'poi',
-            elementType: 'labels.text',
-            stylers: [{ visibility: 'off' }],
-          },
-          {
-            featureType: 'transit',
-            elementType: 'labels.icon',
-            stylers: [{ visibility: 'off' }],
-          },
-        ];
-
-        const map = new Map(mapContainerRef.current, {
-          center: { lat: center[0], lng: center[1] },
-          zoom: zoom,
-          styles: customStyles,
-          mapTypeControl: true,
-          mapTypeControlOptions: {
-            style: google.maps.MapTypeControlStyle.HORIZONTAL_BAR,
-            position: google.maps.ControlPosition.TOP_RIGHT,
-          },
-          streetViewControl: true,
-          fullscreenControl: true,
-          zoomControl: true,
-        });
-
-        googleMapRef.current = map;
-
-        // Viewport bounds change listener
-        let debounceTimer: NodeJS.Timeout;
-        map.addListener('idle', () => {
-          clearTimeout(debounceTimer);
-          debounceTimer = setTimeout(() => {
-            if (onBoundsChange) {
-              const bounds = map.getBounds();
-              if (bounds) {
-                const ne = bounds.getNorthEast();
-                const sw = bounds.getSouthWest();
-                onBoundsChange({
-                  north: ne.lat(),
-                  south: sw.lat(),
-                  east: ne.lng(),
-                  west: sw.lng(),
-                });
-              }
-            }
-          }, 350);
-        });
-
-        setIsMapLoaded(true);
-      } catch (err: any) {
-        console.error('Google Maps initialization error:', err);
-        if (isMounted) {
-          setLoadError(err.message || 'Failed to load Google Maps');
-        }
-      }
+      setTimeout(() => map.invalidateSize({ animate: false }), 100);
     }
 
-    initGoogleMap();
+    void init();
 
     return () => {
-      isMounted = false;
+      active = false;
+      resizeObserver?.disconnect();
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+      layerGroupRef.current = null;
     };
-  }, [googleMapsApiKey]);
+    // Initialize map once per mount; do not reset user pan/zoom on prop changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Center pan update
+  // Auto-fit initial bounds only once when properties first arrive
   useEffect(() => {
-    if (googleMapRef.current && center) {
-      googleMapRef.current.panTo({ lat: center[0], lng: center[1] });
+    const map = mapRef.current;
+    const leaflet = leafletRef.current;
+    if (!map || !leaflet || hasFittedInitialRef.current) return;
+
+    const coords = visibleProperties
+      .map((p) =>
+        typeof p.location?.latitude === 'number' && typeof p.location?.longitude === 'number'
+          ? ([p.location.latitude, p.location.longitude] as [number, number])
+          : null
+      )
+      .filter((c): c is [number, number] => c !== null);
+
+    if (coords.length === 1) {
+      map.setView(coords[0], 13, { animate: false });
+      hasFittedInitialRef.current = true;
+    } else if (coords.length > 1) {
+      map.fitBounds(leaflet.latLngBounds(coords), { padding: [40, 40], maxZoom: 14, animate: false });
+      hasFittedInitialRef.current = true;
     }
-  }, [center[0], center[1]]);
+  }, [visibleProperties]);
 
-  // Render Google Maps Markers for properties
+  // Render price markers & clusters
   useEffect(() => {
-    if (!isMapLoaded || !googleMapRef.current) return;
+    const map = mapRef.current;
+    const leaflet = leafletRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !leaflet || !group) return;
 
-    const map = googleMapRef.current;
+    group.clearLayers();
+    const clusters = clusterPropertiesByGrid(visibleProperties, currentZoom);
 
-    // Remove existing markers
-    Object.values(markersRef.current).forEach((m) => m.setMap(null));
-    markersRef.current = {};
+    for (const cluster of clusters) {
+      if (cluster.properties.length === 1) {
+        const prop = cluster.properties[0];
+        const isHighlighted = prop.id === highlightedPropertyId || prop.id === selectedProperty?.id;
+        const label = formatMarkerPrice(prop.price);
+        const icon = leaflet.divIcon({
+          className: '',
+          html: `<div style="display:inline-flex;align-items:center;justify-content:center;padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid ${
+            isHighlighted ? '#14532d' : '#cbd5e1'
+          };background:${isHighlighted ? '#173f35' : '#ffffff'};color:${
+            isHighlighted ? '#ffffff' : '#0f172a'
+          };box-shadow:0 2px 8px rgba(15,23,42,0.16);">${label}</div>`,
+          iconSize: [72, 28],
+          iconAnchor: [36, 14],
+        });
+        const marker = leaflet.marker([cluster.latitude, cluster.longitude], { icon });
+        marker.on('click', () => {
+          setSelectedProperty(prop);
+          setSheetExpanded(false);
+          onSelectRef.current?.(prop);
+        });
+        marker.addTo(group);
+      } else {
+        const count = cluster.properties.length;
+        const icon = leaflet.divIcon({
+          className: '',
+          html: `<div style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9999px;font-size:12px;font-weight:800;border:2px solid #ffffff;background:#173f35;color:#ffffff;box-shadow:0 2px 10px rgba(15,23,42,0.22);">${count}</div>`,
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+        });
+        const marker = leaflet.marker([cluster.latitude, cluster.longitude], { icon });
+        marker.on('click', () => {
+          map.setView([cluster.latitude, cluster.longitude], Math.min(16, map.getZoom() + 3));
+        });
+        marker.addTo(group);
+      }
+    }
+  }, [visibleProperties, currentZoom, highlightedPropertyId, selectedProperty?.id]);
 
-    const validProperties = properties.filter(
-      (p) => p.location && p.location.latitude && p.location.longitude
+  // Draw radius circle around user location
+  useEffect(() => {
+    const map = mapRef.current;
+    const leaflet = leafletRef.current;
+    if (!map || !leaflet) return;
+
+    if (radiusCircleRef.current) {
+      radiusCircleRef.current.remove();
+      radiusCircleRef.current = null;
+    }
+
+    if (userLocation && radiusKm > 0) {
+      radiusCircleRef.current = leaflet
+        .circle(userLocation, {
+          radius: radiusKm * 1000,
+          color: '#173f35',
+          fillColor: '#c6ddd4',
+          fillOpacity: 0.2,
+          weight: 1.5,
+        })
+        .addTo(map);
+    }
+  }, [userLocation, radiusKm]);
+
+  function handleLocateMe() {
+    setLocationNotice('');
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationNotice('Geolocation is not supported in this browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        setUserLocation(coords);
+        if (radiusKm === 0) setRadiusKm(5);
+        mapRef.current?.setView(coords, 13);
+      },
+      () => {
+        setLocationNotice('Location permission denied. You can still pan or search manually.');
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
     );
-
-    if (validProperties.length === 0) return;
-
-    const bounds = new google.maps.LatLngBounds();
-
-    validProperties.forEach((prop) => {
-      const lat = prop.location!.hide_exact_address
-        ? prop.location!.approx_latitude || prop.location!.latitude
-        : prop.location!.latitude;
-      const lng = prop.location!.hide_exact_address
-        ? prop.location!.approx_longitude || prop.location!.longitude
-        : prop.location!.longitude;
-
-      const position = { lat, lng };
-      const isRent = prop.transaction_type === 'rent';
-      const priceText = formatIndianPrice(prop.price, { perMonth: isRent });
-
-      // Custom Google Maps SVG Price Pin Marker
-      const isHighlighted = prop.id === highlightedPropertyId;
-      const bgColor = isHighlighted ? '#C6DDD4' : '#FFFFFF';
-
-      const svgPin = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-        <svg xmlns="http://www.w3.org/2000/svg" width="90" height="34" viewBox="0 0 90 34">
-          <rect x="2" y="2" width="86" height="26" rx="13" fill="${bgColor}" stroke="#FFFFFF" stroke-width="2.5" />
-          <polygon points="45,34 40,28 50,28" fill="${bgColor}" />
-          <text x="45" y="19" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" font-size="11" font-weight="bold" fill="#244C42" text-anchor="middle">${priceText}</text>
-        </svg>
-      `)}`;
-
-      const marker = new google.maps.Marker({
-        position,
-        map,
-        title: `${prop.title} - ${priceText}`,
-        icon: {
-          url: svgPin,
-          scaledSize: new google.maps.Size(90, 34),
-          anchor: new google.maps.Point(45, 34),
-        },
-        animation: isHighlighted ? google.maps.Animation.BOUNCE : undefined,
-      });
-
-      marker.addListener('click', () => {
-        setSelectedProperty(prop);
-        if (onSelectProperty) onSelectProperty(prop);
-      });
-
-      markersRef.current[prop.id] = marker;
-      bounds.extend(position);
-    });
-
-    // Auto-fit bounds if multiple properties exist
-    if (validProperties.length > 1) {
-      map.fitBounds(bounds, 50);
-    } else if (validProperties.length === 1) {
-      const single = validProperties[0];
-      map.setCenter({
-        lat: single.location!.latitude,
-        lng: single.location!.longitude,
-      });
-      map.setZoom(14);
-    }
-  }, [properties, isMapLoaded, highlightedPropertyId]);
+  }
 
   return (
-    <div className={`relative ${className} rounded-2xl overflow-hidden border border-stone-200 shadow-inner bg-stone-100`}>
-      {/* Google Maps Container */}
-      <div ref={mapContainerRef} className="w-full h-full min-h-72" />
+    <div className={`relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--canvas)] ${className}`}>
+      <div ref={containerRef} className="h-full w-full" />
 
-      {/* Floating Status Pill */}
-      <div className="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-stone-200 text-xs font-bold text-stone-800 shadow-md flex items-center gap-1.5">
-        <MapPin className="w-3.5 h-3.5 text-brand-700" />
-        <span>{properties.length} Properties in View</span>
+      {/* Top Map Controls */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-[400] flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[var(--heading)] shadow-sm hover:bg-[var(--sage)]"
+          >
+            <LocateFixed size={14} aria-hidden="true" />
+            <span>Near Me</span>
+          </button>
+
+          {userLocation && (
+            <select
+              aria-label="Search radius"
+              value={radiusKm}
+              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              className="min-h-9 rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs font-semibold text-[var(--heading)] shadow-sm"
+            >
+              <option value={0}>Any radius</option>
+              <option value={2}>Within 2 km</option>
+              <option value={5}>Within 5 km</option>
+              <option value={10}>Within 10 km</option>
+              <option value={25}>Within 25 km</option>
+            </select>
+          )}
+        </div>
+
+        {pendingBounds && onBoundsChange && (
+          <button
+            type="button"
+            onClick={() => {
+              onBoundsChange(pendingBounds);
+              setPendingBounds(null);
+            }}
+            className="pointer-events-auto inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--action)] px-3.5 text-xs font-semibold text-white shadow-md hover:opacity-95"
+          >
+            <Search size={14} aria-hidden="true" />
+            <span>Search This Area</span>
+          </button>
+        )}
       </div>
 
-      {/* API Key Missing Notification & Setup Helper */}
-      {loadError === 'API_KEY_MISSING' && (
-        <div className="absolute inset-0 z-20 grid place-items-center overflow-auto bg-[var(--sage)] p-3 text-center text-[var(--heading)] sm:p-6">
-          <div className="max-w-md bg-white text-stone-900 p-6 rounded-2xl shadow-[var(--shadow)] space-y-4 border border-stone-200">
-            <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-800 flex items-center justify-center mx-auto">
-              <Key className="w-6 h-6 text-brand-800" />
-            </div>
-            <h3 className="text-base font-black">Google Maps API Key Setup</h3>
-            <p className="text-xs text-stone-600 leading-relaxed">
-              To render real Google Maps, add your key to <strong><code>.env.local</code></strong>:
+      {/* Notices (Location Denied / Tile Failure) */}
+      {(locationNotice || tileError) && (
+        <div className="absolute inset-x-3 bottom-3 z-[400] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
+          {locationNotice || 'Map tiles are temporarily slow or unavailable. Property pins and list search still work.'}
+        </div>
+      )}
+
+      {/* Desktop Preview Card */}
+      {selectedProperty && (
+        <div className="absolute bottom-4 left-4 z-[450] hidden w-80 overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-[var(--shadow-raised)] md:block">
+          <button
+            type="button"
+            onClick={() => setSelectedProperty(null)}
+            aria-label="Close property preview"
+            className="absolute right-2 top-2 z-10 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-[var(--heading)] shadow"
+          >
+            <X size={14} />
+          </button>
+          <div className="relative h-32 w-full bg-[var(--canvas)]">
+            <Image
+              src={
+                selectedProperty.media?.[0]?.url ||
+                '/images/home-exterior.jpg'
+              }
+              unoptimized={(selectedProperty.media?.[0]?.url ?? '').startsWith('/api/property-images/')}
+              alt={selectedProperty.title}
+              fill
+              className="object-cover"
+            />
+          </div>
+          <div className="space-y-1.5 p-3">
+            <p className="text-base font-bold text-[var(--heading)]">
+              {formatIndianPrice(selectedProperty.price, {
+                perMonth:
+                  selectedProperty.transaction_type === 'rent' ||
+                  selectedProperty.transaction_type === 'lease' ||
+                  selectedProperty.transaction_type === 'pg',
+              })}
             </p>
-            <div className="p-3 bg-stone-100 rounded-xl font-mono text-[11px] text-stone-800 text-left select-all">
-              NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=&quot;your_key_here&quot;
-            </div>
-            <p className="text-[11px] text-stone-500">
-              Enable <strong>Maps JavaScript API</strong> and <strong>Places API</strong> in your Google Cloud Console.
+            <p className="truncate text-sm font-semibold text-[var(--heading)]">{selectedProperty.title}</p>
+            <p className="flex items-center gap-1 truncate text-xs text-[var(--muted)]">
+              <MapPin size={12} />
+              {selectedProperty.location?.locality}, {selectedProperty.location?.city}
             </p>
+            <Link
+              href={`/properties/${selectedProperty.id}`}
+              className="ui-button ui-button-primary mt-2 !min-h-9 w-full justify-center text-xs"
+            >
+              View Property
+            </Link>
           </div>
         </div>
       )}
 
-      {/* Selected Property Popup Card Overlay */}
+      {/* Mobile Draggable Property Preview Bottom Sheet */}
       {selectedProperty && (
-        <div className="absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-80 z-20 bg-white rounded-2xl border border-stone-200 shadow-[var(--shadow)] overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div className="relative aspect-[16/9] w-full bg-stone-100">
-            {selectedProperty.media?.[0]?.url ? (
+        <div
+          onTouchStart={(e) => {
+            touchStartYRef.current = e.touches[0]?.clientY ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const start = touchStartYRef.current;
+            const end = e.changedTouches[0]?.clientY;
+            touchStartYRef.current = null;
+            if (start !== null && end !== undefined) {
+              if (end - start > 50) {
+                if (sheetExpanded) setSheetExpanded(false);
+                else setSelectedProperty(null);
+              } else if (start - end > 40) {
+                setSheetExpanded(true);
+              }
+            }
+          }}
+          className="absolute inset-x-2 bottom-2 z-[450] rounded-2xl border border-[var(--border)] bg-white p-3 shadow-[var(--shadow-raised)] md:hidden"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <button
+              type="button"
+              aria-label="Toggle preview height"
+              onClick={() => setSheetExpanded((v) => !v)}
+              className="mx-auto h-1.5 w-10 rounded-full bg-slate-300"
+            />
+            <button
+              type="button"
+              onClick={() => setSelectedProperty(null)}
+              aria-label="Dismiss property preview"
+              className="rounded-lg p-1 text-[var(--muted)]"
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-[var(--canvas)]">
               <Image
-                src={selectedProperty.media[0].url} unoptimized={selectedProperty.media[0].url.startsWith('/api/property-images/')}
+                src={selectedProperty.media?.[0]?.url || '/images/home-exterior.jpg'}
+                unoptimized={(selectedProperty.media?.[0]?.url ?? '').startsWith('/api/property-images/')}
                 alt={selectedProperty.title}
                 fill
                 className="object-cover"
               />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-xs text-slate-600">
-                No preview image
-              </div>
-            )}
-            <button
-              onClick={() => setSelectedProperty(null)}
-              className="ui-button ui-button-secondary absolute top-2 right-2 !px-3"
-              aria-label="Close preview"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-            <div className="absolute bottom-2 left-2 bg-white text-[var(--action)] font-extrabold text-xs px-2.5 py-0.5 rounded-full">
-              {formatIndianPrice(selectedProperty.price, {
-                perMonth: selectedProperty.transaction_type === 'rent',
-              })}
             </div>
-          </div>
-
-          <div className="p-3.5 space-y-1.5">
-            <h4 className="font-bold text-xs text-stone-800 line-clamp-1">
-              {selectedProperty.title}
-            </h4>
-            <div className="text-[11px] text-stone-500 truncate">
-              {selectedProperty.location?.locality}, {selectedProperty.location?.city}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-[var(--heading)]">
+                {formatIndianPrice(selectedProperty.price, {
+                  perMonth:
+                    selectedProperty.transaction_type === 'rent' ||
+                    selectedProperty.transaction_type === 'lease' ||
+                    selectedProperty.transaction_type === 'pg',
+                })}
+              </p>
+              <p className="truncate text-xs font-semibold text-[var(--heading)]">{selectedProperty.title}</p>
+              <p className="truncate text-[11px] text-[var(--muted)]">
+                {selectedProperty.location?.locality}, {selectedProperty.location?.city}
+              </p>
             </div>
             <Link
               href={`/properties/${selectedProperty.id}`}
-              className="block w-full py-1.5 text-center text-xs font-bold bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-lg transition mt-2"
+              className="ui-button ui-button-primary !min-h-9 shrink-0 !px-3 text-xs"
             >
-              View Full Details
+              Open
             </Link>
           </div>
+          {sheetExpanded && (
+            <p className="mt-2 line-clamp-2 border-t border-[var(--border)] pt-2 text-xs text-[var(--muted)]">
+              {selectedProperty.description}
+            </p>
+          )}
+        </div>
+      )}
+
+      {visibleProperties.length === 0 && (
+        <div className="pointer-events-none absolute bottom-4 right-4 z-[400] hidden items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white/95 px-3 py-1.5 text-xs text-[var(--muted)] shadow-sm sm:flex">
+          <RefreshCw size={12} aria-hidden="true" />
+          <span>Pan or adjust filters to discover properties</span>
         </div>
       )}
     </div>

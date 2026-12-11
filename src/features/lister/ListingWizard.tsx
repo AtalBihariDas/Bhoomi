@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/context';
 import { Button, Card, Input, Segmented, Select, Status } from '@/components/ui/primitives';
-import { GoogleLocationPicker } from '@/features/maps/GoogleLocationPicker';
+import { LocationPicker } from '@/features/maps/LocationPicker';
 import { formatIndianNumber, formatIndianPrice } from '@/lib/formatters';
 import type { AreaUnit, FurnishingStatus, PropertyCategory, SellerType, TransactionType } from '@/types';
 import {
@@ -784,7 +784,7 @@ export function ListingWizard() {
                   <MapPin size={16} className="text-[var(--action)]" />
                   Location Coordinates
                 </div>
-                <GoogleLocationPicker
+                <LocationPicker
                   city={city}
                   latitude={latitude}
                   longitude={longitude}
