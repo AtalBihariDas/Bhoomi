@@ -1,144 +1,170 @@
 'use client';
 
-// ==============================================================================
-// BHOOMI - PAN-INDIA REAL ESTATE MARKETPLACE
-// Multi-Step Property Listing Wizard with Draft Saving & Moderation Queue
-// ==============================================================================
-
-import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth/context';
-import {
-  TransactionType,
-  PropertyCategory,
-  FurnishingStatus,
-  SellerType,
-  AreaUnit,
-  PropertyMedia,
-} from '@/types';
-import { TOP_INDIAN_CITIES, ALL_INDIAN_STATES, AMENITIES_LIST } from '@/lib/data/indianCities';
-import { formatIndianPrice } from '@/lib/formatters';
-import {
-  Building2,
-  MapPin,
-  Compass,
-  DollarSign,
-  CheckSquare,
-  Image as ImageIcon,
-  ShieldCheck,
-  Eye,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-  ArrowLeft,
-  Save,
-  Lock,
-} from 'lucide-react';
+import React, { useEffect, useState, type DragEvent } from 'react';
 import Link from 'next/link';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ImagePlus,
+  MapPin,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Star,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useAuth } from '@/lib/auth/context';
+import { Button, Card, Input, Segmented, Select, Status } from '@/components/ui/primitives';
 import { GoogleLocationPicker } from '@/features/maps/GoogleLocationPicker';
+import { formatIndianNumber, formatIndianPrice } from '@/lib/formatters';
+import type { AreaUnit, FurnishingStatus, PropertyCategory, SellerType, TransactionType } from '@/types';
+import {
+  PROPERTY_OPTIONS,
+  calculateMonthlyTotalRent,
+  calculatePricePerSqFt,
+  compressImageForUpload,
+  computeListingQuality,
+  isLandProperty,
+  isStudentProperty,
+} from './listingUtils';
+
+interface UploadedPhoto {
+  storage_path: string;
+  url: string;
+  caption: string;
+  sizeKb: number;
+}
+
+interface DuplicateMatch {
+  id: string;
+  title: string;
+  status: string;
+  city: string;
+  locality: string;
+}
+
+const GENERAL_AMENITIES = [
+  'Parking',
+  'Water Supply',
+  'Electricity Backup',
+  'Balcony',
+  'Lift',
+  '24x7 Security',
+  'Park / Garden',
+  'Gym',
+];
+
+const STUDENT_FACILITIES = [
+  'Wi-Fi',
+  'Food Availability',
+  'Attached Bathroom',
+  'Roommate Availability',
+  'Study Table',
+  'Laundry',
+];
+
+const STEP_LABELS = [
+  { num: 1, label: 'Property Details' },
+  { num: 2, label: 'Location & Pricing' },
+  { num: 3, label: 'Photos & Publish' },
+] as const;
 
 export function ListingWizard() {
-  const router = useRouter();
   const { user } = useAuth();
-  const [currentStep, setCurrentStep] = useState(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submissionSuccess, setSubmissionSuccess] = useState(false);
+  const [submissionStatus, setSubmissionStatus] = useState<'draft' | 'pending_review' | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Form State
+  // Step 1: Property details
   const [transactionType, setTransactionType] = useState<TransactionType>('buy');
-  const [category, setCategory] = useState<PropertyCategory>('apartment');
+  const [propertyOptionId, setPropertyOptionId] = useState<string>('apartment');
   const [sellerType, setSellerType] = useState<SellerType>(user?.seller_type || 'owner');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [area, setArea] = useState(1100);
+  const [builtUpArea, setBuiltUpArea] = useState(0);
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sq_ft');
+  const [bedrooms, setBedrooms] = useState(2);
+  const [bathrooms, setBathrooms] = useState(2);
+  const [furnishing, setFurnishing] = useState<FurnishingStatus>('semi_furnished');
+  const [amenities, setAmenities] = useState<string[]>(['Parking', 'Water Supply', 'Electricity Backup']);
+  const [utilities, setUtilities] = useState<string[]>([]);
 
-  // Location State
+  // Step 2: Location & pricing
   const [state, setState] = useState('Maharashtra');
   const [city, setCity] = useState('Mumbai');
   const [locality, setLocality] = useState('');
-  const [subLocality, setSubLocality] = useState('');
-  const [societyName, setSocietyName] = useState('');
   const [pinCode, setPinCode] = useState('');
-  const [landmark, setLandmark] = useState('');
   const [addressLine, setAddressLine] = useState('');
+  const [hideExactAddress, setHideExactAddress] = useState(true);
   const [latitude, setLatitude] = useState(19.076);
   const [longitude, setLongitude] = useState(72.8777);
 
-  // Specifications
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [bedrooms, setBedrooms] = useState(2);
-  const [bathrooms, setBathrooms] = useState(2);
-  const [balconies, setBalconies] = useState(1);
-  const [carpetArea, setCarpetArea] = useState(1150);
-  const [superBuiltUpArea, setSuperBuiltUpArea] = useState(1450);
-  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sq_ft');
-  const [furnishing, setFurnishing] = useState<FurnishingStatus>('semi_furnished');
-  const [floorNumber, setFloorNumber] = useState(5);
-  const [totalFloors, setTotalFloors] = useState(15);
-  const [facing, setFacing] = useState('East');
-  const [ageOfProperty, setAgeOfProperty] = useState('1-3 years');
-  const [reraId, setReraId] = useState('');
-
-  // Financials
-  const [price, setPrice] = useState(15000000); // 1.5 Cr default
-  const [maintenanceCharge, setMaintenanceCharge] = useState(5000);
+  const [price, setPrice] = useState(8500000);
   const [securityDeposit, setSecurityDeposit] = useState(0);
+  const [maintenanceCharge, setMaintenanceCharge] = useState(0);
+  const [electricityCharge, setElectricityCharge] = useState(0);
+  const [otherCharge, setOtherCharge] = useState(0);
   const [isNegotiable, setIsNegotiable] = useState(true);
+  const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
 
-  // Amenities
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
-    'Lift',
-    'Power Backup',
-    '24x7 Security',
-    'Covered Parking',
-  ]);
+  // Step 3: Photos & upload state
+  const [mediaList, setMediaList] = useState<UploadedPhoto[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<string>('');
+  const [failedFile, setFailedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
-  const [mediaList, setMediaList] = useState<{ storage_path: string; url: string; caption: string }[]>([]);
-  const [uploading, setUploading] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
-
   const draftKey = user ? `bhoomi:listing-draft:v1:${user.id}` : null;
 
+  const selectedOption = PROPERTY_OPTIONS.find((o) => o.id === propertyOptionId) ?? PROPERTY_OPTIONS[0];
+  const category: PropertyCategory = selectedOption.category;
+  const isLand = isLandProperty(category);
+  const isStudent = isStudentProperty(transactionType, propertyOptionId);
+  const isRental = transactionType === 'rent' || transactionType === 'lease' || transactionType === 'pg';
+
+  // Restore user-scoped draft on mount
   useEffect(() => {
     try {
       window.localStorage.removeItem('bhoomi:listing-draft:v1');
       if (!draftKey) return;
       const raw = window.localStorage.getItem(draftKey);
-      if (raw) {
-        const d = JSON.parse(raw);
-        if (d.currentStep) setCurrentStep(d.currentStep);
-        if (d.transactionType) setTransactionType(d.transactionType);
-        if (d.category) setCategory(d.category);
-        if (d.sellerType) setSellerType(d.sellerType);
-        if (typeof d.state === 'string') setState(d.state);
-        if (typeof d.city === 'string') setCity(d.city);
-        if (typeof d.locality === 'string') setLocality(d.locality);
-        if (typeof d.subLocality === 'string') setSubLocality(d.subLocality);
-        if (typeof d.societyName === 'string') setSocietyName(d.societyName);
-        if (typeof d.pinCode === 'string') setPinCode(d.pinCode);
-        if (typeof d.landmark === 'string') setLandmark(d.landmark);
-        if (typeof d.addressLine === 'string') setAddressLine(d.addressLine);
-        if (typeof d.latitude === 'number') setLatitude(d.latitude);
-        if (typeof d.longitude === 'number') setLongitude(d.longitude);
-        if (typeof d.title === 'string') setTitle(d.title);
-        if (typeof d.description === 'string') setDescription(d.description);
-        if (typeof d.bedrooms === 'number') setBedrooms(d.bedrooms);
-        if (typeof d.bathrooms === 'number') setBathrooms(d.bathrooms);
-        if (typeof d.balconies === 'number') setBalconies(d.balconies);
-        if (typeof d.carpetArea === 'number') setCarpetArea(d.carpetArea);
-        if (typeof d.superBuiltUpArea === 'number') setSuperBuiltUpArea(d.superBuiltUpArea);
-        if (d.areaUnit) setAreaUnit(d.areaUnit);
-        if (d.furnishing) setFurnishing(d.furnishing);
-        if (typeof d.floorNumber === 'number') setFloorNumber(d.floorNumber);
-        if (typeof d.totalFloors === 'number') setTotalFloors(d.totalFloors);
-        if (typeof d.facing === 'string') setFacing(d.facing);
-        if (typeof d.ageOfProperty === 'string') setAgeOfProperty(d.ageOfProperty);
-        if (typeof d.reraId === 'string') setReraId(d.reraId);
-        if (typeof d.price === 'number') setPrice(d.price);
-        if (typeof d.maintenanceCharge === 'number') setMaintenanceCharge(d.maintenanceCharge);
-        if (typeof d.securityDeposit === 'number') setSecurityDeposit(d.securityDeposit);
-        if (typeof d.isNegotiable === 'boolean') setIsNegotiable(d.isNegotiable);
-        if (Array.isArray(d.selectedAmenities)) setSelectedAmenities(d.selectedAmenities);
-      }
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d.step === 1 || d.step === 2 || d.step === 3) setStep(d.step);
+      if (d.transactionType) setTransactionType(d.transactionType);
+      if (d.propertyOptionId) setPropertyOptionId(d.propertyOptionId);
+      if (d.sellerType) setSellerType(d.sellerType);
+      if (typeof d.title === 'string') setTitle(d.title);
+      if (typeof d.description === 'string') setDescription(d.description);
+      if (typeof d.area === 'number') setArea(d.area);
+      if (typeof d.builtUpArea === 'number') setBuiltUpArea(d.builtUpArea);
+      if (d.areaUnit) setAreaUnit(d.areaUnit);
+      if (typeof d.bedrooms === 'number') setBedrooms(d.bedrooms);
+      if (typeof d.bathrooms === 'number') setBathrooms(d.bathrooms);
+      if (d.furnishing) setFurnishing(d.furnishing);
+      if (Array.isArray(d.amenities)) setAmenities(d.amenities);
+      if (Array.isArray(d.utilities)) setUtilities(d.utilities);
+      if (typeof d.state === 'string') setState(d.state);
+      if (typeof d.city === 'string') setCity(d.city);
+      if (typeof d.locality === 'string') setLocality(d.locality);
+      if (typeof d.pinCode === 'string') setPinCode(d.pinCode);
+      if (typeof d.addressLine === 'string') setAddressLine(d.addressLine);
+      if (typeof d.hideExactAddress === 'boolean') setHideExactAddress(d.hideExactAddress);
+      if (typeof d.latitude === 'number') setLatitude(d.latitude);
+      if (typeof d.longitude === 'number') setLongitude(d.longitude);
+      if (typeof d.price === 'number') setPrice(d.price);
+      if (typeof d.securityDeposit === 'number') setSecurityDeposit(d.securityDeposit);
+      if (typeof d.maintenanceCharge === 'number') setMaintenanceCharge(d.maintenanceCharge);
+      if (typeof d.electricityCharge === 'number') setElectricityCharge(d.electricityCharge);
+      if (typeof d.otherCharge === 'number') setOtherCharge(d.otherCharge);
+      if (typeof d.isNegotiable === 'boolean') setIsNegotiable(d.isNegotiable);
     } catch {
       // Ignore malformed draft storage.
     } finally {
@@ -146,45 +172,41 @@ export function ListingWizard() {
     }
   }, [draftKey]);
 
+  // Auto-save user-scoped draft
   useEffect(() => {
-    if (!draftHydrated || submissionSuccess || !draftKey) return;
+    if (!draftHydrated || submissionStatus || !draftKey) return;
     try {
       window.localStorage.setItem(
         draftKey,
         JSON.stringify({
-          currentStep,
+          step,
           transactionType,
-          category,
+          propertyOptionId,
           sellerType,
+          title,
+          description,
+          area,
+          builtUpArea,
+          areaUnit,
+          bedrooms,
+          bathrooms,
+          furnishing,
+          amenities,
+          utilities,
           state,
           city,
           locality,
-          subLocality,
-          societyName,
           pinCode,
-          landmark,
           addressLine,
+          hideExactAddress,
           latitude,
           longitude,
-          title,
-          description,
-          bedrooms,
-          bathrooms,
-          balconies,
-          carpetArea,
-          superBuiltUpArea,
-          areaUnit,
-          furnishing,
-          floorNumber,
-          totalFloors,
-          facing,
-          ageOfProperty,
-          reraId,
           price,
-          maintenanceCharge,
           securityDeposit,
+          maintenanceCharge,
+          electricityCharge,
+          otherCharge,
           isNegotiable,
-          selectedAmenities,
         })
       );
     } catch {
@@ -193,148 +215,248 @@ export function ListingWizard() {
   }, [
     draftHydrated,
     draftKey,
-    submissionSuccess,
-    currentStep,
+    submissionStatus,
+    step,
     transactionType,
-    category,
+    propertyOptionId,
     sellerType,
+    title,
+    description,
+    area,
+    builtUpArea,
+    areaUnit,
+    bedrooms,
+    bathrooms,
+    furnishing,
+    amenities,
+    utilities,
     state,
     city,
     locality,
-    subLocality,
-    societyName,
     pinCode,
-    landmark,
     addressLine,
+    hideExactAddress,
     latitude,
     longitude,
-    title,
-    description,
-    bedrooms,
-    bathrooms,
-    balconies,
-    carpetArea,
-    superBuiltUpArea,
-    areaUnit,
-    furnishing,
-    floorNumber,
-    totalFloors,
-    facing,
-    ageOfProperty,
-    reraId,
     price,
-    maintenanceCharge,
     securityDeposit,
+    maintenanceCharge,
+    electricityCharge,
+    otherCharge,
     isNegotiable,
-    selectedAmenities,
   ]);
 
-  async function uploadPhoto(file: File) {
-    if (uploading || mediaList.length >= 10) return;
-    setUploading(true);
+  // Check for potential duplicates when entering Step 3 or updating location/title
+  useEffect(() => {
+    if (!user || !title.trim() || !locality.trim()) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/properties/duplicates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            title: title.trim(),
+            locality: locality.trim(),
+            category,
+            latitude,
+            longitude,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success && Array.isArray(data.data) && !controller.signal.aborted) {
+          setDuplicates(data.data);
+        }
+      } catch {
+        // Ignore transient duplicate check failures.
+      }
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [user, title, locality, category, latitude, longitude]);
+
+  function toggleItem(list: string[], setter: React.Dispatch<React.SetStateAction<string[]>>, item: string) {
+    setter(list.includes(item) ? list.filter((i) => i !== item) : [...list, item]);
+  }
+
+  async function handleFiles(files: FileList | File[]) {
+    const incoming = Array.from(files);
+    if (incoming.length === 0) return;
     setErrorMessage('');
-    try {
-      const response = await fetch('/api/property-images', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      setMediaList((current) => [...current, { storage_path: result.data.storage_path, url: URL.createObjectURL(file), caption: file.name.slice(0,160) }]);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Photo upload failed.');
-    } finally {
-      setUploading(false);
+    setFailedFile(null);
+
+    const remaining = 6 - mediaList.length;
+    if (remaining <= 0) {
+      setErrorMessage('Maximum of 6 property images reached.');
+      return;
+    }
+
+    for (const file of incoming.slice(0, remaining)) {
+      try {
+        setUploadProgress(`Compressing ${file.name}…`);
+        const compressed = await compressImageForUpload(file);
+        if (compressed.size > 4 * 1024 * 1024) {
+          throw new Error('Compressed image still exceeds 4 MB.');
+        }
+
+        setUploadProgress(`Uploading ${compressed.name} (${Math.round(compressed.size / 1024)} KB)…`);
+        const res = await fetch('/api/property-images', {
+          method: 'POST',
+          headers: { 'Content-Type': compressed.type },
+          body: compressed,
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'Upload failed.');
+
+        setMediaList((prev) => [
+          ...prev,
+          {
+            storage_path: result.data.storage_path,
+            url: URL.createObjectURL(compressed),
+            caption: file.name.slice(0, 160),
+            sizeKb: Math.round(compressed.size / 1024),
+          },
+        ]);
+      } catch (err) {
+        setFailedFile(file);
+        setErrorMessage(err instanceof Error ? err.message : 'Photo upload failed.');
+        break;
+      } finally {
+        setUploadProgress('');
+      }
     }
   }
 
-  const toggleAmenity = (name: string) => {
-    setSelectedAmenities((prev) =>
-      prev.includes(name) ? prev.filter((a) => a !== name) : [...prev, name]
-    );
-  };
+  async function removePhoto(index: number) {
+    const target = mediaList[index];
+    if (!target) return;
+    setMediaList((prev) => prev.filter((_, idx) => idx !== index));
+    try {
+      await fetch('/api/property-images', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storage_path: target.storage_path }),
+      });
+    } catch {
+      // Ignore cleanup errors for transient network issues.
+    }
+  }
 
-  const steps = [
-    { num: 1, label: 'Intent & Category' },
-    { num: 2, label: 'Location' },
-    { num: 3, label: 'Coordinates' },
-    { num: 4, label: 'Specifications' },
-    { num: 5, label: 'Pricing' },
-    { num: 6, label: 'Amenities' },
-    { num: 7, label: 'Photos' },
-    { num: 8, label: 'Review & Submit' },
-  ];
+  function makeCover(index: number) {
+    if (index <= 0 || index >= mediaList.length) return;
+    setMediaList((prev) => {
+      const next = [...prev];
+      const [picked] = next.splice(index, 1);
+      return [picked, ...next];
+    });
+  }
 
-  const handleSaveOrSubmit = async (status: 'draft' | 'pending_review') => {
+  function movePhoto(index: number, delta: -1 | 1) {
+    const target = index + delta;
+    if (target < 0 || target >= mediaList.length) return;
+    setMediaList((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  }
+
+  const quality = computeListingQuality({
+    title,
+    description,
+    price,
+    area,
+    state,
+    city,
+    locality,
+    pinCode,
+    photoCount: mediaList.length,
+    hasContactOrLocation: Boolean(addressLine.trim() || (latitude && longitude)),
+  });
+
+  const monthlyTotal = calculateMonthlyTotalRent({
+    rent: price,
+    maintenance: maintenanceCharge,
+    electricity: electricityCharge,
+    otherCharges: otherCharge,
+  });
+
+  const pricePerSqFt = calculatePricePerSqFt({ price, area, unit: areaUnit });
+
+  async function submitListing(status: 'draft' | 'pending_review') {
     setErrorMessage('');
-
     if (!user) {
-      setErrorMessage('Please sign in to save or submit a listing.');
+      setErrorMessage('Please sign in to save or publish a listing.');
       return;
     }
-
     if (!title.trim()) {
-      setErrorMessage('Please provide a property title.');
+      setErrorMessage('Please enter a property title.');
+      setStep(1);
       return;
     }
-
-    if (!locality.trim() || !city.trim()) {
-      setErrorMessage('City and locality are mandatory.');
+    if (!state.trim() || !city.trim() || !locality.trim() || !/^[1-9]\d{5}$/.test(pinCode.trim())) {
+      setErrorMessage('Please complete state, city, locality, and a valid 6-digit Indian PIN code.');
+      setStep(2);
       return;
     }
 
     setIsSubmitting(true);
-
     try {
+      const combinedAmenities = Array.from(new Set([...amenities, ...utilities]));
       const payload = {
-        title,
-        description: description || `${bedrooms} BHK ${category} in ${locality}, ${city}`,
+        title: title.trim(),
+        description:
+          description.trim() ||
+          `${selectedOption.label} in ${locality.trim()}, ${city.trim()}`,
         transaction_type: transactionType,
         property_category: category,
+        subtype: selectedOption.subtype,
         seller_type: sellerType,
         price,
-        maintenance_charge: maintenanceCharge,
-        security_deposit: securityDeposit,
+        maintenance_charge: maintenanceCharge + electricityCharge + otherCharge,
+        security_deposit: isRental ? securityDeposit : 0,
         is_negotiable: isNegotiable,
         status,
+        rental_frequency: isRental ? 'month' : undefined,
         location: {
-          state,
-          city,
-          locality,
-          sub_locality: subLocality,
-          project_society_name: societyName,
-          pin_code: pinCode,
-          landmark,
-          address_line: addressLine || `${societyName}, ${locality}, ${city}`,
+          state: state.trim(),
+          city: city.trim(),
+          locality: locality.trim(),
+          pin_code: pinCode.trim(),
+          address_line: addressLine.trim() || `${locality.trim()}, ${city.trim()}`,
+          hide_exact_address: hideExactAddress,
           latitude,
           longitude,
         },
         attributes: {
-          bedrooms,
-          bathrooms,
-          balconies,
-          carpet_area: carpetArea,
-          super_built_up_area: superBuiltUpArea,
+          bedrooms: isLand ? undefined : bedrooms,
+          bathrooms: isLand ? undefined : bathrooms,
+          carpet_area: area,
+          super_built_up_area: !isLand && builtUpArea > 0 ? builtUpArea : undefined,
           area_unit: areaUnit,
-          furnishing_status: furnishing,
-          floor_number: floorNumber,
-          total_floors: totalFloors,
-          facing,
-          age_of_property: ageOfProperty,
-          rera_id: reraId || undefined,
-          amenities: selectedAmenities,
+          furnishing_status: isLand ? 'unfurnished' : furnishing,
+          measurement_type: isLand ? 'land' : 'carpet',
+          regional_convention: areaUnit === 'marla' ? 'marla_272_25' : 'standard',
+          amenities: combinedAmenities,
+          utilities,
         },
         media: mediaList.map(({ storage_path, caption }) => ({ storage_path, caption })),
       };
 
       const res = await fetch('/api/properties', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save property listing.');
+        throw new Error(data.error || 'Could not save property listing.');
       }
 
       try {
@@ -342,687 +464,658 @@ export function ListingWizard() {
       } catch {
         // Ignore storage errors.
       }
-      setSubmissionSuccess(true);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Error occurred during submission.');
+      setSubmissionStatus(status);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Submission failed.');
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }
 
-  if (submissionSuccess) {
+  if (submissionStatus) {
     return (
-      <div className="max-w-2xl mx-auto my-12 p-8 bg-white rounded-2xl border border-stone-200 shadow-[var(--shadow)] text-center space-y-5">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="w-10 h-10" />
+      <Card className="mx-auto my-8 max-w-2xl space-y-5 p-8 text-center">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[var(--sage)] text-[var(--action)]">
+          <CheckCircle2 size={32} />
         </div>
-        <h2 className="text-2xl font-semibold text-stone-900">Listing Queued for Review!</h2>
-        <p className="text-stone-600 text-sm leading-relaxed max-w-lg mx-auto">
-          Your property has been registered and placed in the moderation review queue.
-          Our compliance team verifies RERA details and coordinate accuracy. You can monitor its approval status
-          and inquiries in your <strong>Lister Dashboard</strong>.
+        <h2 className="text-2xl font-semibold text-[var(--heading)]">
+          {submissionStatus === 'draft' ? 'Draft Saved!' : 'Listing Queued for Review!'}
+        </h2>
+        <p className="mx-auto max-w-md text-sm text-[var(--muted)]">
+          {submissionStatus === 'draft'
+            ? 'Your listing draft is saved to your account. You can finish and submit it anytime from My Properties.'
+            : 'Your property has been submitted to moderation. Once approved, it will appear in public search.'}
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-          <Link
-            href="/dashboard"
-            className="px-6 py-2.5 bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold hover:bg-[var(--sage)] transition"
-          >
-            Go to My Dashboard
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <Link href="/my-properties" className="ui-button ui-button-primary">
+            Manage My Properties
           </Link>
-          <Link
-            href="/properties"
-            className="px-6 py-2.5 bg-stone-100 text-stone-700 rounded-xl text-xs font-bold hover:bg-stone-200 transition"
-          >
-            Browse Marketplace
+          <Link href="/dashboard" className="ui-button ui-button-secondary">
+            Go to Dashboard
           </Link>
         </div>
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto my-8 px-4 sm:px-6">
-      {/* Wizard Header */}
-      <div className="mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-stone-900 tracking-tight">
-              List Your Property
-            </h1>
-          </div>
-          <button
-            onClick={() => handleSaveOrSubmit('draft')}
-            disabled={isSubmitting || uploading}
-            className="ui-button ui-button-secondary"
-          >
-            <Save className="w-4 h-4 text-stone-500" />
-            <span>Save Draft</span>
-          </button>
+    <div className="mx-auto max-w-5xl space-y-6 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="section-title">Post a Property</h1>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            Complete the 3-step form. Your progress auto-saves as a draft while you switch modes.
+          </p>
         </div>
-
-        {/* Progress Bar */}
-        <div className="mt-6">
-          <div className="flex justify-between text-[11px] font-bold text-stone-500 mb-1.5">
-            <span>
-              Step {currentStep} of {steps.length}: {steps[currentStep - 1].label}
-            </span>
-            <span>{Math.round((currentStep / steps.length) * 100)}% Completed</span>
-          </div>
-          <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
-            <div
-              className="bg-[var(--accent)] h-full transition-all duration-300 rounded-full"
-              style={{ width: `${(currentStep / steps.length) * 100}%` }}
-            />
-          </div>
+        <div className="flex items-center gap-2">
+          <Status tone={quality.percentage >= 80 ? 'success' : 'pending'}>
+            Quality {quality.percentage}%
+          </Status>
         </div>
       </div>
 
-      {/* Error Alert */}
-      {errorMessage && (
-        <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <div className="font-bold">Action Required:</div>
-            <div>{errorMessage}</div>
-
-          </div>
-        </div>
-      )}
-
-      {/* Wizard Step Container */}
-      <div className="ui-card space-y-6 p-4 sm:p-8">
-        {/* STEP 1: Intent & Category */}
-        {currentStep === 1 && (
-          <div className="space-y-6">
-            <h2 className="text-lg font-bold text-stone-900">1. What are you listing today?</h2>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-2">Transaction Type</label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {[
-                  { label: 'Sell Property', val: 'buy' },
-                  { label: 'Rent Out', val: 'rent' },
-                  { label: 'Commercial Lease', val: 'lease' },
-                ].map((t) => (
-                  <button
-                    key={t.val}
-                    type="button"
-                    onClick={() => setTransactionType(t.val as TransactionType)}
-                    className={`py-3 px-4 rounded-2xl text-xs font-bold border text-center transition ${
-                      transactionType === t.val
-                        ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800 shadow-sm'
-                        : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-2">Property Category</label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {[
-                  { label: 'Apartment / Flat', val: 'apartment' },
-                  { label: 'Independent Villa', val: 'villa' },
-                  { label: 'Residential Plot / Land', val: 'plot_land' },
-                  { label: 'Commercial Office Space', val: 'commercial_office' },
-                  { label: 'Commercial Shop / Retail', val: 'commercial_shop' },
-                  { label: 'Luxury Penthouse', val: 'penthouse' },
-                ].map((c) => (
-                  <button
-                    key={c.val}
-                    type="button"
-                    onClick={() => setCategory(c.val as PropertyCategory)}
-                    className={`py-3 px-3 rounded-2xl text-xs font-semibold border text-center transition ${
-                      category === c.val
-                        ? 'bg-[var(--mint)] text-[var(--action)] border-brand-800 shadow-sm'
-                        : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-2">You are listing as:</label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {[
-                  { label: 'Property Owner', val: 'owner' },
-                  { label: 'RERA Certified Agent', val: 'agent' },
-                  { label: 'Builder / Developer', val: 'builder' },
-                ].map((s) => (
-                  <button
-                    key={s.val}
-                    type="button"
-                    onClick={() => setSellerType(s.val as SellerType)}
-                    className={`py-2.5 px-3 rounded-2xl text-xs font-semibold border text-center transition ${
-                      sellerType === s.val
-                        ? 'bg-[var(--mint)] text-[var(--heading)] border-stone-900'
-                        : 'bg-stone-50 text-stone-700 border-stone-200'
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: Location */}
-        {currentStep === 2 && (
-          <div className="space-y-5">
-            <h2 className="text-lg font-bold text-stone-900">2. Where is your property located?</h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-state-union-territory">State / Union Territory</label>
-                <select id="listingwizard-state-union-territory"
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-800"
-                >
-                  {ALL_INDIAN_STATES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-city">City</label>
-                <select id="listingwizard-city"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-800"
-                >
-                  {TOP_INDIAN_CITIES.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-locality-sector">Locality / Sector</label>
-                <input id="listingwizard-locality-sector"
-                  type="text"
-                  required
-                  value={locality}
-                  onChange={(e) => setLocality(e.target.value)}
-                  placeholder="e.g. Bandra West / Whitefield / Cyber City"
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-sub-locality-street">Sub-Locality / Street</label>
-                <input id="listingwizard-sub-locality-street"
-                  type="text"
-                  value={subLocality}
-                  onChange={(e) => setSubLocality(e.target.value)}
-                  placeholder="e.g. Perry Cross Road / Sector 24"
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-society-project-building-name">Society / Project / Building Name</label>
-                <input id="listingwizard-society-project-building-name"
-                  type="text"
-                  value={societyName}
-                  onChange={(e) => setSocietyName(e.target.value)}
-                  placeholder="e.g. Silver Sands Residences"
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-pin-code-6-digits">PIN Code (6 Digits)</label>
-                <input id="listingwizard-pin-code-6-digits"
-                  type="text"
-                  maxLength={6}
-                  value={pinCode}
-                  onChange={(e) => setPinCode(e.target.value)}
-                  placeholder="e.g. 400050"
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-full-address-internal-record">Full Address (Internal Record)</label>
-              <input id="listingwizard-full-address-internal-record"
-                type="text"
-                value={addressLine}
-                onChange={(e) => setAddressLine(e.target.value)}
-                placeholder="Door/Flat No., Tower, Street address"
-                className="w-full text-xs p-3 rounded-xl border border-stone-200"
-              />
-            </div>
-
-            {/* Privacy Toggle */}
-            <p className="text-sm">Bhoomi shows approximate coordinates publicly and keeps the precise location private.</p>
-          </div>
-        )}
-
-        {/* STEP 3: Map Coordinates */}
-        {currentStep === 3 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-stone-900">3. Map Coordinates Pinning</h2>
-            <p className="text-xs text-stone-500">
-              Pinpoint the geographic location of your property on Google Maps for PostGIS spatial searches and nearby buyer discovery.
-            </p>
-
-            <GoogleLocationPicker
-              latitude={latitude}
-              longitude={longitude}
-              city={city}
-              onChange={(newLat, newLng) => {
-                setLatitude(newLat);
-                setLongitude(newLng);
-              }}
-            />
-
-            <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-latitude">Latitude</label>
-                <input id="listingwizard-latitude"
-                  type="number"
-                  step="0.000001"
-                  value={latitude}
-                  onChange={(e) => setLatitude(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-longitude">Longitude</label>
-                <input id="listingwizard-longitude"
-                  type="number"
-                  step="0.000001"
-                  value={longitude}
-                  onChange={(e) => setLongitude(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-brand-50/60 border border-brand-100 text-xs text-brand-900 flex items-center gap-2 font-medium">
-              <MapPin className="w-4 h-4 text-brand-700 shrink-0" />
-              <span>
-                Location confirmed for: <strong>{city}</strong> ({latitude.toFixed(6)}, {longitude.toFixed(6)})
+      {/* 3-Step Indicator */}
+      <nav aria-label="Listing steps" className="grid grid-cols-3 gap-2">
+        {STEP_LABELS.map((item) => {
+          const active = step === item.num;
+          const completed = step > item.num;
+          return (
+            <button
+              key={item.num}
+              type="button"
+              onClick={() => setStep(item.num)}
+              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors sm:text-sm ${
+                active
+                  ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                  : completed
+                    ? 'border-[var(--border)] bg-white text-[var(--heading)]'
+                    : 'border-[var(--border)] bg-[var(--canvas)] text-[var(--muted)]'
+              }`}
+            >
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-[var(--heading)]">
+                {item.num}
               </span>
-            </div>
-          </div>
-        )}
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-        {/* STEP 4: Specifications */}
-        {currentStep === 4 && (
-          <div className="space-y-5">
-            <h2 className="text-lg font-bold text-stone-900">4. Specifications &amp; Measurements</h2>
+      <div className="grid gap-6 lg:grid-cols-[1fr_19rem]">
+        <Card className="space-y-6 p-5 sm:p-6">
+          {errorMessage && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {errorMessage}
+            </p>
+          )}
 
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-listing-headline-title">Listing Headline / Title</label>
-              <input id="listingwizard-listing-headline-title"
-                type="text"
-                required
+          {step === 1 && (
+            <div className="space-y-5">
+              <h2 className="text-lg font-semibold text-[var(--heading)]">Step 1: Property Details</h2>
+
+              <div className="space-y-2">
+                <span className="block text-sm font-medium text-[var(--heading)]">Transaction Type</span>
+                <Segmented
+                  label="Transaction type"
+                  value={transactionType}
+                  onChange={(val) => setTransactionType(val as TransactionType)}
+                  options={[
+                    { value: 'buy', label: 'Sell' },
+                    { value: 'rent', label: 'Rent' },
+                    { value: 'lease', label: 'Lease' },
+                    { value: 'pg', label: 'PG / Student' },
+                  ]}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Select
+                  label="Property Type"
+                  value={propertyOptionId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setPropertyOptionId(nextId);
+                    if (['pg', 'hostel'].includes(nextId)) setTransactionType('pg');
+                  }}
+                >
+                  {PROPERTY_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+
+                <Select
+                  label="Listed By"
+                  value={sellerType}
+                  onChange={(e) => setSellerType(e.target.value as SellerType)}
+                >
+                  <option value="owner">Property Owner</option>
+                  <option value="agent">Real Estate Agent</option>
+                  <option value="builder">Builder / Developer</option>
+                </Select>
+              </div>
+
+              <Input
+                label="Property Title"
+                placeholder="e.g. Sunlit 2BHK Apartment near Indiranagar Metro"
+                maxLength={160}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Spacious 3 BHK Sea-Facing Residence with Balcony"
-                className="w-full text-xs p-3 rounded-xl border border-stone-200 font-semibold text-stone-900"
               />
-            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-bedrooms">Bedrooms</label>
-                <select id="listingwizard-bedrooms"
-                  value={bedrooms}
-                  onChange={(e) => setBedrooms(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  {[0, 1, 2, 3, 4, 5].map((b) => (
-                    <option key={b} value={b}>
-                      {b} BHK
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-medium text-[var(--heading)]">Description</span>
+                <textarea
+                  className="ui-field min-h-28"
+                  maxLength={6000}
+                  placeholder="Describe layout, natural light, nearby landmarks, and rules…"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>
 
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-bathrooms">Bathrooms</label>
-                <select id="listingwizard-bathrooms"
-                  value={bathrooms}
-                  onChange={(e) => setBathrooms(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  {[1, 2, 3, 4, 5, 6].map((b) => (
-                    <option key={b} value={b}>
-                      {b} Baths
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-balconies">Balconies</label>
-                <select id="listingwizard-balconies"
-                  value={balconies}
-                  onChange={(e) => setBalconies(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  {[0, 1, 2, 3, 4].map((b) => (
-                    <option key={b} value={b}>
-                      {b} Balconies
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">Carpet Area</label>
-                <div className="flex gap-2">
-                  <input
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Input
+                  label={isLand ? 'Plot Area' : 'Carpet Area'}
+                  type="number"
+                  min={1}
+                  step="any"
+                  value={area}
+                  onChange={(e) => setArea(Number(e.target.value) || 0)}
+                />
+                {!isLand && (
+                  <Input
+                    label="Built-up Area (optional)"
                     type="number"
-                    value={carpetArea}
-                    onChange={(e) => setCarpetArea(Number(e.target.value))}
-                    className="w-full text-xs p-3 rounded-xl border border-stone-200"
+                    min={0}
+                    step="any"
+                    value={builtUpArea}
+                    onChange={(e) => setBuiltUpArea(Number(e.target.value) || 0)}
                   />
-                  <select
-                    value={areaUnit}
-                    onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
-                    className="text-xs p-3 rounded-xl border border-stone-200 bg-stone-50 font-bold"
+                )}
+                <Select
+                  label="Area Unit"
+                  value={areaUnit}
+                  onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
+                >
+                  <option value="sq_ft">Square Feet (sq.ft)</option>
+                  <option value="sq_yard">Square Yards (Gaj)</option>
+                  <option value="guntha">Guntha (MH/KA)</option>
+                  <option value="acre">Acre</option>
+                  <option value="marla">Marla (PB/HR)</option>
+                </Select>
+              </div>
+
+              {!isLand && (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Input
+                    label="Bedrooms"
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={bedrooms}
+                    onChange={(e) => setBedrooms(Number(e.target.value) || 0)}
+                  />
+                  <Input
+                    label="Bathrooms"
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={bathrooms}
+                    onChange={(e) => setBathrooms(Number(e.target.value) || 0)}
+                  />
+                  <Select
+                    label="Furnishing"
+                    value={furnishing}
+                    onChange={(e) => setFurnishing(e.target.value as FurnishingStatus)}
                   >
-                    <option value="sq_ft">Sq. Ft</option>
-                    <option value="sq_yard">Sq. Yards (Gaj)</option>
-                    <option value="guntha">Guntha</option>
-                    <option value="acre">Acres</option>
-                  </select>
+                    <option value="unfurnished">Unfurnished</option>
+                    <option value="semi_furnished">Semi-Furnished</option>
+                    <option value="fully_furnished">Fully Furnished</option>
+                  </Select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <span className="block text-sm font-medium text-[var(--heading)]">Amenities & Utilities</span>
+                <div className="flex flex-wrap gap-2">
+                  {GENERAL_AMENITIES.map((item) => {
+                    const active = amenities.includes(item);
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => toggleItem(amenities, setAmenities, item)}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-[var(--action)] bg-[var(--sage)] text-[var(--action)]'
+                            : 'border-[var(--border)] bg-white text-[var(--body)]'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-super-built-up-area">Super Built-up Area</label>
-                <input id="listingwizard-super-built-up-area"
-                  type="number"
-                  value={superBuiltUpArea}
-                  onChange={(e) => setSuperBuiltUpArea(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-furnishing-status">Furnishing Status</label>
-                <select id="listingwizard-furnishing-status"
-                  value={furnishing}
-                  onChange={(e) => setFurnishing(e.target.value as FurnishingStatus)}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  <option value="fully_furnished">Fully Furnished</option>
-                  <option value="semi_furnished">Semi-Furnished</option>
-                  <option value="unfurnished">Unfurnished</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-facing">Facing</label>
-                <select id="listingwizard-facing"
-                  value={facing}
-                  onChange={(e) => setFacing(e.target.value)}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 bg-stone-50"
-                >
-                  {['East', 'West', 'North', 'South', 'North-East', 'North-West'].map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-rera-number-if-applicable">RERA Number (if applicable)</label>
-                <input id="listingwizard-rera-number-if-applicable"
-                  type="text"
-                  value={reraId}
-                  onChange={(e) => setReraId(e.target.value)}
-                  placeholder="e.g. P51800009842"
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200 uppercase"
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 5: Pricing */}
-        {currentStep === 5 && (
-          <div className="space-y-5">
-            <h2 className="text-lg font-bold text-stone-900">5. Pricing &amp; Financial Terms</h2>
-
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1">
-                {transactionType === 'buy' ? 'Expected Sale Price (INR ₹)' : 'Expected Monthly Rent (INR ₹)'}
-              </label>
-              <input
-                type="number"
-                value={price}
-                onChange={(e) => setPrice(Number(e.target.value))}
-                className="w-full text-base font-semibold p-3.5 rounded-xl border border-stone-300 text-stone-900"
-              />
-              <div className="mt-2 text-xs font-bold text-emerald-800">
-                Formatted: {formatIndianPrice(price, { perMonth: transactionType !== 'buy' })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-monthly-maintenance">Monthly Maintenance (₹)</label>
-                <input id="listingwizard-monthly-maintenance"
-                  type="number"
-                  value={maintenanceCharge}
-                  onChange={(e) => setMaintenanceCharge(Number(e.target.value))}
-                  className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                />
-              </div>
-
-              {transactionType !== 'buy' && (
-                <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1" htmlFor="listingwizard-security-deposit">Security Deposit (₹)</label>
-                  <input id="listingwizard-security-deposit"
-                    type="number"
-                    value={securityDeposit}
-                    onChange={(e) => setSecurityDeposit(Number(e.target.value))}
-                    className="w-full text-xs p-3 rounded-xl border border-stone-200"
-                  />
+              {isStudent && (
+                <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--sage)] p-4">
+                  <span className="block text-sm font-semibold text-[var(--heading)]">
+                    Student Accommodation Facilities
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {STUDENT_FACILITIES.map((item) => {
+                      const active = utilities.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => toggleItem(utilities, setUtilities, item)}
+                          className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            active
+                              ? 'border-[var(--action)] bg-[var(--action)] text-white'
+                              : 'border-[var(--border)] bg-white text-[var(--body)]'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
+          )}
 
-            <label className="flex items-center gap-2 cursor-pointer pt-2">
-              <input
-                type="checkbox"
-                checked={isNegotiable}
-                onChange={(e) => setIsNegotiable(e.target.checked)}
-                className="w-4 h-4 accent-brand-800 rounded"
+          {step === 2 && (
+            <div className="space-y-5">
+              <h2 className="text-lg font-semibold text-[var(--heading)]">Step 2: Location & Pricing</h2>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label="State"
+                  placeholder="e.g. Karnataka"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                />
+                <Input
+                  label="City"
+                  placeholder="e.g. Bengaluru"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+                <Input
+                  label="Locality / Sector"
+                  placeholder="e.g. Indiranagar"
+                  value={locality}
+                  onChange={(e) => setLocality(e.target.value)}
+                />
+                <Input
+                  label="Postal / PIN Code"
+                  placeholder="6 digits e.g. 560038"
+                  maxLength={6}
+                  value={pinCode}
+                  onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ''))}
+                />
+              </div>
+
+              <Input
+                label="Street Address / Landmark"
+                placeholder="House / Flat No., Street, Society"
+                maxLength={300}
+                value={addressLine}
+                onChange={(e) => setAddressLine(e.target.value)}
               />
-              <span className="text-xs font-semibold text-stone-800">Price is negotiable</span>
-            </label>
-          </div>
-        )}
 
-        {/* STEP 6: Amenities */}
-        {currentStep === 6 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-stone-900">6. Amenities &amp; Society Features</h2>
-            <p className="text-xs text-stone-500">
-              Select all available conveniences to help verified buyers find your property.
-            </p>
+              <label className="flex items-center gap-2.5 text-sm text-[var(--heading)]">
+                <input
+                  type="checkbox"
+                  checked={hideExactAddress}
+                  onChange={(e) => setHideExactAddress(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--border)]"
+                />
+                Hide exact street address in public listings (recommended for privacy)
+              </label>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
-              {AMENITIES_LIST.map((amenity) => {
-                const isSelected = selectedAmenities.includes(amenity);
-                return (
-                  <button
-                    key={amenity}
-                    type="button"
-                    onClick={() => toggleAmenity(amenity)}
-                    className={`p-3 rounded-xl text-xs font-semibold text-left border transition flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-brand-50 text-brand-900 border-brand-700 font-bold'
-                        : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    <span>{amenity}</span>
-                    {isSelected && <CheckCircle2 className="w-4 h-4 text-brand-700" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* STEP 7: Photos */}
-        {currentStep === 7 && (
-          <div className="space-y-5">
-            <h2 className="text-lg font-bold text-stone-900">7. Property Photographs</h2>
-
-            <label className="block space-y-2 text-sm">
-              <span>Upload a JPEG, PNG or WebP photo, up to 4 MB</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="ui-field"
-                disabled={uploading || mediaList.length >= 10} onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void uploadPhoto(file);
-                  event.target.value = '';
-                }} />
-            </label>
-            {uploading && <p role="status">Uploading photo…</p>}
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {mediaList.map((m, idx) => (
-                <div
-                  key={m.storage_path}
-                  className="relative aspect-[16/10] rounded-xl overflow-hidden border border-stone-200 group"
-                >
-                  <img src={m.url} alt={m.caption} className="w-full h-full object-cover" />
-                  <button type="button" className="absolute bottom-1 right-1 ui-button ui-button-secondary !px-2" onClick={() => {
-                    URL.revokeObjectURL(m.url);
-                    setMediaList((current) => current.filter((photo) => photo.storage_path !== m.storage_path));
-                  }}>Remove</button>
-                  <div className="absolute top-2 left-2 bg-white text-[var(--action)] text-[10px] font-bold px-2 py-0.5 rounded">
-                    {idx === 0 ? 'Cover Photo' : `Photo ${idx + 1}`}
-                  </div>
+              <div className="space-y-2 rounded-xl border border-[var(--border)] p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--heading)]">
+                  <MapPin size={16} className="text-[var(--action)]" />
+                  Location Coordinates
                 </div>
-              ))}
+                <GoogleLocationPicker
+                  city={city}
+                  latitude={latitude}
+                  longitude={longitude}
+                  onChange={(lat, lng) => {
+                    setLatitude(lat);
+                    setLongitude(lng);
+                  }}
+                />
+                <div className="grid gap-4 pt-2 sm:grid-cols-2">
+                  <Input
+                    label="Latitude"
+                    type="number"
+                    step="0.0001"
+                    value={latitude}
+                    onChange={(e) => setLatitude(Number(e.target.value) || 0)}
+                  />
+                  <Input
+                    label="Longitude"
+                    type="number"
+                    step="0.0001"
+                    value={longitude}
+                    onChange={(e) => setLongitude(Number(e.target.value) || 0)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label={isRental ? 'Monthly Rent (₹)' : 'Asking Price (₹)'}
+                  type="number"
+                  min={0}
+                  value={price}
+                  onChange={(e) => setPrice(Number(e.target.value) || 0)}
+                />
+                {isRental && (
+                  <Input
+                    label="Security Deposit (₹)"
+                    type="number"
+                    min={0}
+                    value={securityDeposit}
+                    onChange={(e) => setSecurityDeposit(Number(e.target.value) || 0)}
+                  />
+                )}
+                <Input
+                  label="Maintenance Charges / mo (₹)"
+                  type="number"
+                  min={0}
+                  value={maintenanceCharge}
+                  onChange={(e) => setMaintenanceCharge(Number(e.target.value) || 0)}
+                />
+                {isRental && (
+                  <>
+                    <Input
+                      label="Electricity Charges / mo (₹)"
+                      type="number"
+                      min={0}
+                      value={electricityCharge}
+                      onChange={(e) => setElectricityCharge(Number(e.target.value) || 0)}
+                    />
+                    <Input
+                      label="Other Recurring Charges / mo (₹)"
+                      type="number"
+                      min={0}
+                      value={otherCharge}
+                      onChange={(e) => setOtherCharge(Number(e.target.value) || 0)}
+                    />
+                  </>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2.5 text-sm text-[var(--heading)]">
+                <input
+                  type="checkbox"
+                  checked={isNegotiable}
+                  onChange={(e) => setIsNegotiable(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--border)]"
+                />
+                Price is negotiable
+              </label>
+
+              <Card className="grid gap-3 bg-[var(--sage)] p-4 sm:grid-cols-2">
+                {isRental ? (
+                  <div>
+                    <p className="text-xs font-medium text-[var(--muted)]">Calculated Total Monthly Cost</p>
+                    <p className="text-lg font-bold text-[var(--heading)]">
+                      ₹{formatIndianNumber(monthlyTotal)} / mo
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-xs font-medium text-[var(--muted)]">Asking Price</p>
+                    <p className="text-lg font-bold text-[var(--heading)]">{formatIndianPrice(price)}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs font-medium text-[var(--muted)]">Price per sq.ft</p>
+                  <p className="text-lg font-bold text-[var(--heading)]">
+                    {pricePerSqFt > 0 ? `₹${formatIndianNumber(pricePerSqFt)} / sq.ft` : '—'}
+                  </p>
+                </div>
+              </Card>
+
+              {duplicates.length > 0 && (
+                <div
+                  role="status"
+                  className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+                >
+                  <p className="flex items-center gap-2 font-semibold">
+                    <AlertTriangle size={16} /> Possible duplicate listing detected
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5 text-xs">
+                    {duplicates.map((dup) => (
+                      <li key={dup.id}>
+                        <strong>{dup.title}</strong> ({dup.locality}, {dup.city} — {dup.status})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-5">
+              <h2 className="text-lg font-semibold text-[var(--heading)]">Step 3: Photos & Publish</h2>
+
+              <div
+                onDragOver={(e: DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e: DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+                }}
+                className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                  isDragging
+                    ? 'border-[var(--action)] bg-[var(--sage)]'
+                    : 'border-[var(--border)] bg-[var(--canvas)]'
+                }`}
+              >
+                <ImagePlus size={28} className="mx-auto text-[var(--action)]" aria-hidden="true" />
+                <p className="mt-2 text-sm font-semibold text-[var(--heading)]">
+                  Drag & drop up to 6 photos here, or select from device
+                </p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  JPEG, PNG, or WebP. Automatically compressed to WebP (~200–300 KB) before upload.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <label className="ui-button ui-button-primary cursor-pointer">
+                    <Upload size={16} aria-hidden="true" /> Choose Photos
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      disabled={mediaList.length >= 6 || Boolean(uploadProgress)}
+                      className="sr-only"
+                      onChange={(e) => {
+                        if (e.target.files) handleFiles(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                {uploadProgress && (
+                  <p role="status" className="mt-3 text-xs font-medium text-[var(--action)]">
+                    {uploadProgress}
+                  </p>
+                )}
+                {failedFile && (
+                  <div className="mt-3">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => handleFiles([failedFile])}
+                      className="!min-h-9 !px-3 text-xs"
+                    >
+                      <RefreshCw size={14} aria-hidden="true" /> Retry {failedFile.name}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {mediaList.length > 0 && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {mediaList.map((item, idx) => (
+                    <Card key={item.storage_path} className="overflow-hidden p-2">
+                      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[var(--canvas)]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.url} alt={item.caption} className="h-full w-full object-cover" />
+                        {idx === 0 && (
+                          <span className="absolute left-2 top-2 rounded-full bg-[var(--action)] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                            Cover Photo
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-1 text-xs">
+                        <span className="truncate text-[var(--muted)]">{item.sizeKb} KB</span>
+                        <div className="flex items-center gap-1">
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => makeCover(idx)}
+                              title="Set as cover photo"
+                              className="rounded-lg p-1.5 hover:bg-[var(--sage)]"
+                            >
+                              <Star size={14} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => movePhoto(idx, -1)}
+                            disabled={idx === 0}
+                            title="Move left"
+                            className="rounded-lg p-1.5 hover:bg-[var(--sage)] disabled:opacity-40"
+                          >
+                            <ChevronLeft size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => movePhoto(idx, 1)}
+                            disabled={idx === mediaList.length - 1}
+                            title="Move right"
+                            className="rounded-lg p-1.5 hover:bg-[var(--sage)] disabled:opacity-40"
+                          >
+                            <ChevronRight size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(idx)}
+                            title="Remove photo"
+                            className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* Complete Listing Preview */}
+              <Card className="space-y-2 bg-[var(--sage)] p-4 text-sm">
+                <h3 className="font-semibold text-[var(--heading)]">Listing Preview</h3>
+                <p className="text-base font-bold text-[var(--heading)]">
+                  {title.trim() || 'Untitled Property'}
+                </p>
+                <p className="text-xs text-[var(--muted)]">
+                  {selectedOption.label} • {transactionType.toUpperCase()} • {locality || 'Locality'},{' '}
+                  {city || 'City'} {pinCode ? `(${pinCode})` : ''}
+                </p>
+                <p className="font-semibold text-[var(--action)]">
+                  {isRental ? `₹${formatIndianNumber(monthlyTotal)} / mo total` : formatIndianPrice(price)} •{' '}
+                  {area} {areaUnit.replace('_', ' ')} {!isLand ? `• ${bedrooms} BHK` : ''}
+                </p>
+                <p className="text-xs text-[var(--muted)]">
+                  Exact street address: {hideExactAddress ? 'Hidden publicly' : 'Visible publicly'} •{' '}
+                  {mediaList.length}/6 photos attached
+                </p>
+              </Card>
+            </div>
+          )}
+
+          {/* Step Footer Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+            <div className="flex gap-2">
+              {step > 1 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+                >
+                  <ArrowLeft size={16} aria-hidden="true" /> Back
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isSubmitting || Boolean(uploadProgress)}
+                onClick={() => submitListing('draft')}
+              >
+                <Save size={16} aria-hidden="true" /> Save Draft
+              </Button>
+            </div>
+
+            {step < 3 ? (
+              <Button type="button" onClick={() => setStep((s) => (s === 1 ? 2 : 3))}>
+                Continue <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={isSubmitting || Boolean(uploadProgress)}
+                onClick={() => submitListing('pending_review')}
+              >
+                <Sparkles size={16} aria-hidden="true" />
+                {isSubmitting ? 'Submitting…' : 'Submit for Approval'}
+              </Button>
+            )}
           </div>
-        )}
+        </Card>
 
-        {/* STEP 8: Review & Submit */}
-        {currentStep === 8 && (
-          <div className="space-y-6">
-            <h2 className="text-lg font-bold text-stone-900">8. Review &amp; Submit for Moderation</h2>
-
-            {/* Lister Identity Badge */}
-            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold uppercase text-stone-500">Lister Identity</span>
-                <div className="text-sm font-bold text-stone-900">{user?.full_name}</div>
-                <div className="text-xs text-stone-500">{user?.email}</div>
-              </div>
-
+        {/* Listing Quality Checker Sidebar */}
+        <aside className="space-y-4">
+          <Card className="space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--heading)]">Listing Quality Checker</h2>
+              <span className="text-sm font-bold text-[var(--action)]">{quality.percentage}%</span>
             </div>
-
-            {/* Summary Grid */}
-            <div className="border border-stone-200 rounded-2xl divide-y divide-stone-100 text-xs">
-              <div className="p-3.5 flex justify-between">
-                <span className="text-stone-500">Listing Title:</span>
-                <span className="font-bold text-stone-900">{title}</span>
-              </div>
-              <div className="p-3.5 flex justify-between">
-                <span className="text-stone-500">Category &amp; Type:</span>
-                <span className="font-bold capitalize">
-                  {transactionType} • {category.replace('_', ' ')}
-                </span>
-              </div>
-              <div className="p-3.5 flex justify-between">
-                <span className="text-stone-500">Location:</span>
-                <span className="font-bold">
-                  {locality}, {city}, {state}
-                </span>
-              </div>
-              <div className="p-3.5 flex justify-between">
-                <span className="text-stone-500">Asking Price / Rent:</span>
-                <span className="font-bold text-brand-800 text-sm">
-                  {formatIndianPrice(price, { perMonth: transactionType !== 'buy' })}
-                </span>
-              </div>
-              <div className="p-3.5 flex justify-between">
-                <span className="text-stone-500">Area:</span>
-                <span className="font-bold">{carpetArea} sq.ft</span>
-              </div>
+            <div className="h-2 overflow-hidden rounded-full bg-[var(--canvas)]">
+              <div
+                className="h-full rounded-full bg-[var(--action)] transition-all duration-200"
+                style={{ width: `${quality.percentage}%` }}
+              />
             </div>
-
-            <div className="p-4 rounded-2xl bg-brand-50 border border-brand-100 text-xs text-brand-900 leading-relaxed space-y-1">
-              <div className="font-bold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-brand-800" />
-                Moderation Policy:
-              </div>
-              <p>
-                Submitted listings stay private until a moderator approves them.
+            {quality.hints.length === 0 ? (
+              <p className="text-xs text-emerald-700">
+                Ready to publish! All key details and photos are complete.
               </p>
-            </div>
-          </div>
-        )}
-
-        {/* Wizard Controls Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-6">
-          {currentStep > 1 ? (
-            <button
-              type="button"
-              onClick={() => setCurrentStep(currentStep - 1)}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 transition"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back</span>
-            </button>
-          ) : (
-            <div />
-          )}
-
-          {currentStep < steps.length ? (
-            <button
-              type="button"
-              onClick={() => setCurrentStep(currentStep + 1)}
-              className="flex items-center gap-1.5 px-6 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-sm"
-            >
-              <span>Continue</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleSaveOrSubmit('pending_review')}
-              disabled={isSubmitting || uploading}
-              className="flex items-center gap-1.5 px-6 py-2.5 bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{isSubmitting ? 'Submitting...' : 'Submit Listing for Moderation'}</span>
-            </button>
-          )}
-        </div>
+            ) : (
+              <ul className="space-y-1.5 text-xs text-[var(--muted)]">
+                {quality.hints.map((hint) => (
+                  <li key={hint}>• {hint}</li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </aside>
       </div>
     </div>
   );

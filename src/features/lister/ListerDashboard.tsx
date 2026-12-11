@@ -6,7 +6,8 @@
 // ==============================================================================
 
 import { EditListing } from './EditListing';
-import { Segmented, Status } from '@/components/ui/primitives';
+import { Dialog } from '@/components/ui/Dialog';
+import { Button, Segmented, Status } from '@/components/ui/primitives';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth/context';
@@ -40,8 +41,10 @@ import {
 export default function ListerDashboard() {
   const { user } = useAuth();
   const [editing,setEditing] = useState<Property | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ prop: Property; nextStatus: ListingStatus; label: string } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<'listings' | 'inquiries' | 'versions' | 'verification'>('listings');
-  const [statusFilter, setStatusFilter] = useState<ListingStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<ListingStatus | 'all' | 'expired'>('all');
 
   const [myProperties, setMyProperties] = useState<Property[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
@@ -93,9 +96,69 @@ export default function ListerDashboard() {
     }
   };
 
-  // Change listing status (Pause / Mark Sold)
+  // Duplicate listing as a new draft
+  const handleDuplicate = async (prop: Property) => {
+    if (!user || actionBusy) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/properties', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `${prop.title.slice(0, 150)} (Copy)`,
+          description: prop.description,
+          transaction_type: prop.transaction_type,
+          property_category: prop.property_category,
+          subtype: prop.subtype ?? undefined,
+          seller_type: prop.seller_type,
+          price: prop.price,
+          maintenance_charge: prop.maintenance_charge ?? 0,
+          security_deposit: prop.security_deposit ?? 0,
+          is_negotiable: prop.is_negotiable,
+          status: 'draft',
+          rental_frequency: prop.rental_frequency ?? undefined,
+          location: {
+            state: prop.location?.state || 'Maharashtra',
+            city: prop.location?.city || 'Mumbai',
+            locality: prop.location?.locality || 'Central',
+            pin_code: prop.location?.pin_code || '400001',
+            address_line: prop.location?.address_line || '',
+            hide_exact_address: prop.location?.hide_exact_address ?? true,
+            latitude: prop.location?.latitude ?? 19.076,
+            longitude: prop.location?.longitude ?? 72.8777,
+          },
+          attributes: {
+            bedrooms: prop.attributes?.bedrooms ?? undefined,
+            bathrooms: prop.attributes?.bathrooms ?? undefined,
+            carpet_area: prop.attributes?.carpet_area || 1000,
+            super_built_up_area: prop.attributes?.super_built_up_area ?? undefined,
+            area_unit: prop.attributes?.area_unit || 'sq_ft',
+            furnishing_status: prop.attributes?.furnishing_status || 'unfurnished',
+            measurement_type: prop.attributes?.measurement_type || 'carpet',
+            regional_convention: prop.attributes?.regional_convention || 'standard',
+            amenities: prop.attributes?.amenities || [],
+            utilities: prop.attributes?.utilities || [],
+          },
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.data) {
+        setMyProperties((prev) => [data.data as Property, ...prev]);
+        setStatusFilter('draft');
+      } else {
+        alert(data.error || 'Could not duplicate listing.');
+      }
+    } catch {
+      alert('Could not duplicate listing.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  // Change listing status (Pause / Republish / Mark Sold or Rented / Archive)
   const handleUpdateStatus = async (propId: string, newStatus: ListingStatus) => {
     if (!user) return;
+    setActionBusy(true);
     try {
       const res = await fetch(`/api/properties/${propId}`, {
         method: 'PATCH',
@@ -113,16 +176,25 @@ export default function ListerDashboard() {
         setMyProperties((prev) =>
           prev.map((p) => (p.id === propId ? { ...p, status: newStatus } : p))
         );
+      } else {
+        alert(data.error || 'Failed to update property status.');
       }
-    } catch (err) {
+    } catch {
       alert('Failed to update property status.');
+    } finally {
+      setActionBusy(false);
     }
   };
 
+  const isExpired = (p: Property) =>
+    p.status === 'published' && Boolean(p.expires_at) && new Date(p.expires_at as string) <= new Date();
+
   const filteredProperties =
     statusFilter === 'all'
-      ? myProperties
-      : myProperties.filter((p) => p.status === statusFilter);
+      ? myProperties.filter((p) => p.status !== 'archived')
+      : statusFilter === 'expired'
+        ? myProperties.filter(isExpired)
+        : myProperties.filter((p) => p.status === statusFilter);
 
   return (
     <div className="page-shell py-8 space-y-8">
@@ -130,6 +202,32 @@ export default function ListerDashboard() {
         setMyProperties((items) => items.map((item) => item.id === updated.id ? updated : item));
         setEditing(null);
       }} />}
+      {confirmAction && (
+        <Dialog title="Confirm listing action" className="max-w-md pt-10" onClose={() => setConfirmAction(null)}>
+          <div className="space-y-4">
+            <h2 className="text-base font-semibold text-[var(--heading)]">Confirm {confirmAction.label}</h2>
+            <p className="text-sm text-[var(--muted)]">
+              Are you sure you want to {confirmAction.label.toLowerCase()} <strong>{confirmAction.prop.title}</strong>?
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirmAction(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={actionBusy}
+                onClick={async () => {
+                  const { prop, nextStatus } = confirmAction;
+                  setConfirmAction(null);
+                  await handleUpdateStatus(prop.id, nextStatus);
+                }}
+              >
+                Confirm
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {/* 1. DASHBOARD PROFILE BANNER */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-stone-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
@@ -182,16 +280,20 @@ export default function ListerDashboard() {
           {/* Status Filter Pills */}
           <div className="flex flex-wrap gap-2 text-xs">
             {[
-              { id: 'all', label: 'All Listings' },
-              { id: 'published', label: 'Published & Live' },
-              { id: 'pending_review', label: 'In Review' },
+              { id: 'all', label: 'Active & Drafts' },
+              { id: 'published', label: 'Published' },
+              { id: 'pending_review', label: 'Pending Approval' },
               { id: 'draft', label: 'Drafts' },
               { id: 'paused', label: 'Paused' },
-              { id: 'sold', label: 'Sold / Rented' },
+              { id: 'sold', label: 'Sold' },
+              { id: 'rented', label: 'Rented' },
+              { id: 'rejected', label: 'Rejected' },
+              { id: 'expired', label: 'Expired' },
+              { id: 'archived', label: 'Archived' },
             ].map((s) => (
               <button
                 key={s.id}
-                onClick={() => setStatusFilter(s.id as any)}
+                onClick={() => setStatusFilter(s.id as ListingStatus | 'all' | 'expired')}
                 className={`min-h-11 px-3 rounded-xl font-semibold transition ${
                   statusFilter === s.id
                     ? 'bg-[var(--mint)] text-[var(--heading)]'
@@ -275,33 +377,60 @@ export default function ListerDashboard() {
                     </button>
 
                     {!['sold','rented','archived'].includes(prop.status) && (
-                      <button type="button" className="ui-button ui-button-secondary" onClick={() => setEditing(prop)}>Edit</button>
+                      <button type="button" className="ui-button ui-button-secondary !min-h-9 !px-3 text-xs" onClick={() => setEditing(prop)}>Edit</button>
                     )}
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => handleDuplicate(prop)}
+                      className="px-3 py-1.5 rounded-lg border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 transition"
+                    >
+                      Duplicate
+                    </button>
                     {['draft','changes_requested','rejected'].includes(prop.status) && (
-                      <button type="button" className="ui-button ui-button-primary" onClick={() => handleUpdateStatus(prop.id, 'pending_review')}>Submit for review</button>
+                      <button type="button" className="ui-button ui-button-primary !min-h-9 !px-3 text-xs" onClick={() => handleUpdateStatus(prop.id, 'pending_review')}>Submit for Approval</button>
                     )}
                     {prop.status === 'published' ? (
                       <button
+                        type="button"
                         onClick={() => handleUpdateStatus(prop.id, 'paused')}
                         className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-700 transition"
                       >
-                        Pause Ad
+                        Pause
                       </button>
                     ) : prop.status === 'paused' ? (
                       <button
+                        type="button"
                         onClick={() => handleUpdateStatus(prop.id, 'published')}
                         className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition"
                       >
-                        Resume Ad
+                        Republish
                       </button>
                     ) : null}
 
                     {prop.status === 'published' && (
                       <button
-                        onClick={() => handleUpdateStatus(prop.id, 'sold')}
+                        type="button"
+                        onClick={() => {
+                          const isRent = ['rent', 'lease', 'pg'].includes(prop.transaction_type);
+                          setConfirmAction({
+                            prop,
+                            nextStatus: isRent ? 'rented' : 'sold',
+                            label: isRent ? 'Mark as Rented' : 'Mark as Sold',
+                          });
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-[var(--mint)] hover:bg-[var(--sage)] text-[var(--action)] text-xs font-bold transition"
                       >
-                        Mark as Sold
+                        {['rent', 'lease', 'pg'].includes(prop.transaction_type) ? 'Mark as Rented' : 'Mark as Sold'}
+                      </button>
+                    )}
+                    {prop.status !== 'archived' && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction({ prop, nextStatus: 'archived', label: 'Archive Listing' })}
+                        className="px-3 py-1.5 rounded-lg border border-red-200 text-xs font-bold text-red-700 hover:bg-red-50 transition"
+                      >
+                        Archive
                       </button>
                     )}
                   </div>

@@ -15,7 +15,7 @@ export const PATCH = route(async (request: Request, context: Context) => {
   const listing_id = id.parse((await context.params).id);
   const body = await readJson(request, z.union([
     z.object({
-      status: z.enum(['pending_review','published','paused','sold','rented']),
+      status: z.enum(['pending_review','published','paused','sold','rented','archived']),
       change_reason: z.string().trim().max(500).optional(),
     }).strict(),
     z.object({ title:z.string().trim().min(1).max(160), description:z.string().trim().min(1).max(6000),price:z.number().min(0).max(9999999999) }),
