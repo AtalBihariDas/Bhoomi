@@ -37,6 +37,20 @@ EMI and affordability inputs stay in the browser. **Find properties within my bu
 
 Deploy `013_phase8_property_tools.sql` before releasing Phase 8. It recalculates the stored square-metre value, preserves the original area and convention, and enables normalized area filtering and comparison lookup. PostgreSQL rebuilds the generated area column inside a transaction. Back up an existing database and test the migration on a separate development project before pushing to the hosted database. Local area factors and references are listed at `/land-area-sources`.
 
+### Updating an existing hosted database
+
+Use the existing Supabase project and check its migration history. For a Free project, create a manual PostgreSQL backup before applying pending migrations. In the project's **Connect** dialog, use the **Session pooler** host and username. Run the following from a trusted terminal with a PostgreSQL client that matches or exceeds the server major version. Replace the host placeholder with the value from the Connect dialog. PostgreSQL prompts for the database password.
+
+```sh
+umask 077
+PGSSLMODE=verify-full PGSSLROOTCERT=system pg_dump \
+  --host=YOUR_SESSION_POOLER_HOST --port=5432 --username=postgres.YOUR_PROJECT_REF \
+  --dbname=postgres --password --format=custom --file=bhoomi-before-upgrade.dump
+pg_restore --list bhoomi-before-upgrade.dump > bhoomi-before-upgrade.manifest
+```
+
+Keep the archive and manifest outside the repository in private storage. Validate the archive on an isolated local PostgreSQL instance before relying on it for recovery. The SQL backup covers database contents, including Storage metadata. Stored image objects require a separate backup if they are part of the recovery scope. Review `supabase migration list` and `supabase db push --dry-run` before applying migrations to the linked project, then confirm the remote history again.
+
 ## Maps and address lookup
 
 The default map uses standard OpenStreetMap tiles and visible contributor attribution. For a different tile provider, configure `NEXT_PUBLIC_MAP_TILE_URL` and its matching `NEXT_PUBLIC_MAP_ATTRIBUTION`. Follow the provider's terms and limits.
