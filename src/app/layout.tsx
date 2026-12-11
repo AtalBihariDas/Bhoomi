@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import './globals.css';
 import { sessionProfile } from '@/lib/supabase/server';
 import { AuthProvider } from '@/lib/auth/context';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
+import { ModeProvider, type AppMode } from '@/lib/mode/context';
 
 export const metadata: Metadata = {
   title: 'Bhoomi | Find and list property in India',
@@ -18,14 +18,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const profile = await sessionProfile();
+  const [profile, cookieStore] = await Promise.all([sessionProfile(), cookies()]);
+  const modeCookie = cookieStore.get('bhoomi_mode')?.value;
+  const initialMode: AppMode = modeCookie === 'lister' ? 'lister' : 'customer';
+
   return (
     <html lang="en">
-      <body className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <body>
         <AuthProvider profile={profile}>
-          <Header />
-          <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
-          <Footer />
+          <ModeProvider initialMode={initialMode}>{children}</ModeProvider>
         </AuthProvider>
       </body>
     </html>

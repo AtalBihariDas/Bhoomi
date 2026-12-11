@@ -5,7 +5,7 @@
 // Multi-Step Property Listing Wizard with Draft Saving & Moderation Queue
 // ==============================================================================
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth/context';
 import {
@@ -94,6 +94,137 @@ export function ListingWizard() {
 
   const [mediaList, setMediaList] = useState<{ storage_path: string; url: string; caption: string }[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+
+  const DRAFT_KEY = 'bhoomi:listing-draft:v1';
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.currentStep) setCurrentStep(d.currentStep);
+        if (d.transactionType) setTransactionType(d.transactionType);
+        if (d.category) setCategory(d.category);
+        if (d.sellerType) setSellerType(d.sellerType);
+        if (typeof d.state === 'string') setState(d.state);
+        if (typeof d.city === 'string') setCity(d.city);
+        if (typeof d.locality === 'string') setLocality(d.locality);
+        if (typeof d.subLocality === 'string') setSubLocality(d.subLocality);
+        if (typeof d.societyName === 'string') setSocietyName(d.societyName);
+        if (typeof d.pinCode === 'string') setPinCode(d.pinCode);
+        if (typeof d.landmark === 'string') setLandmark(d.landmark);
+        if (typeof d.addressLine === 'string') setAddressLine(d.addressLine);
+        if (typeof d.latitude === 'number') setLatitude(d.latitude);
+        if (typeof d.longitude === 'number') setLongitude(d.longitude);
+        if (typeof d.title === 'string') setTitle(d.title);
+        if (typeof d.description === 'string') setDescription(d.description);
+        if (typeof d.bedrooms === 'number') setBedrooms(d.bedrooms);
+        if (typeof d.bathrooms === 'number') setBathrooms(d.bathrooms);
+        if (typeof d.balconies === 'number') setBalconies(d.balconies);
+        if (typeof d.carpetArea === 'number') setCarpetArea(d.carpetArea);
+        if (typeof d.superBuiltUpArea === 'number') setSuperBuiltUpArea(d.superBuiltUpArea);
+        if (d.areaUnit) setAreaUnit(d.areaUnit);
+        if (d.furnishing) setFurnishing(d.furnishing);
+        if (typeof d.floorNumber === 'number') setFloorNumber(d.floorNumber);
+        if (typeof d.totalFloors === 'number') setTotalFloors(d.totalFloors);
+        if (typeof d.facing === 'string') setFacing(d.facing);
+        if (typeof d.ageOfProperty === 'string') setAgeOfProperty(d.ageOfProperty);
+        if (typeof d.reraId === 'string') setReraId(d.reraId);
+        if (typeof d.price === 'number') setPrice(d.price);
+        if (typeof d.maintenanceCharge === 'number') setMaintenanceCharge(d.maintenanceCharge);
+        if (typeof d.securityDeposit === 'number') setSecurityDeposit(d.securityDeposit);
+        if (typeof d.isNegotiable === 'boolean') setIsNegotiable(d.isNegotiable);
+        if (Array.isArray(d.selectedAmenities)) setSelectedAmenities(d.selectedAmenities);
+      }
+    } catch {
+      // Ignore malformed draft storage.
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!draftHydrated || submissionSuccess) return;
+    try {
+      window.localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          currentStep,
+          transactionType,
+          category,
+          sellerType,
+          state,
+          city,
+          locality,
+          subLocality,
+          societyName,
+          pinCode,
+          landmark,
+          addressLine,
+          latitude,
+          longitude,
+          title,
+          description,
+          bedrooms,
+          bathrooms,
+          balconies,
+          carpetArea,
+          superBuiltUpArea,
+          areaUnit,
+          furnishing,
+          floorNumber,
+          totalFloors,
+          facing,
+          ageOfProperty,
+          reraId,
+          price,
+          maintenanceCharge,
+          securityDeposit,
+          isNegotiable,
+          selectedAmenities,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [
+    draftHydrated,
+    submissionSuccess,
+    currentStep,
+    transactionType,
+    category,
+    sellerType,
+    state,
+    city,
+    locality,
+    subLocality,
+    societyName,
+    pinCode,
+    landmark,
+    addressLine,
+    latitude,
+    longitude,
+    title,
+    description,
+    bedrooms,
+    bathrooms,
+    balconies,
+    carpetArea,
+    superBuiltUpArea,
+    areaUnit,
+    furnishing,
+    floorNumber,
+    totalFloors,
+    facing,
+    ageOfProperty,
+    reraId,
+    price,
+    maintenanceCharge,
+    securityDeposit,
+    isNegotiable,
+    selectedAmenities,
+  ]);
 
   async function uploadPhoto(file: File) {
     if (uploading || mediaList.length >= 10) return;
@@ -203,6 +334,11 @@ export function ListingWizard() {
         throw new Error(data.error || 'Failed to save property listing.');
       }
 
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
       setSubmissionSuccess(true);
     } catch (err: any) {
       setErrorMessage(err.message || 'Error occurred during submission.');
