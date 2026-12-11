@@ -10,11 +10,13 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/lib/auth/context';
 import { useCompare } from '@/lib/compare/context';
+import { propertyAreaSqFt } from '@/features/calculators/area';
 import { useRouter } from 'next/navigation';
 import { Status } from '@/components/ui/primitives';
 import { Property } from '@/types';
 import {
-  formatIndianPrice,
+  formatListingPrice,
+  listingRateSuffix,
   formatPricePerSqFt,
   formatArea,
 } from '@/lib/formatters';
@@ -71,12 +73,9 @@ export function PropertyCard({
     property.media?.[0]?.url ||
     'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&auto=format&fit=crop&q=80';
 
-  const isRent = property.transaction_type === 'rent';
-  const isLease = property.transaction_type === 'lease';
-  const priceDisplay = formatIndianPrice(property.price, { perMonth: isRent || isLease });
-  const pricePerSqFt = property.attributes?.carpet_area
-    ? formatPricePerSqFt(property.price, property.attributes.carpet_area)
-    : '';
+  const priceDisplay = formatListingPrice(property);
+  const area = propertyAreaSqFt(property.attributes);
+  const pricePerSqFt = area && property.currency === 'INR' ? formatPricePerSqFt(property.price, area) : '';
 
   return (
     <div
@@ -147,7 +146,7 @@ export function PropertyCard({
         <div>
           <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <p className="text-xl font-semibold tracking-tight text-[var(--heading)]">{priceDisplay}</p>
-            {pricePerSqFt && <span className="text-xs">{pricePerSqFt}</span>}
+            {pricePerSqFt && <span className="text-xs">{pricePerSqFt}{listingRateSuffix(property)}</span>}
           </div>
           {/* Location */}
           <div className="flex items-center gap-1 text-xs text-stone-500 mb-1.5 font-medium">

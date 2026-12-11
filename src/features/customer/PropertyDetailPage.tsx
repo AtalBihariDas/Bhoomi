@@ -21,6 +21,8 @@ import { PropertyCard } from '@/components/property/PropertyCard';
 import { PropertyDetailMap } from '@/features/maps/PropertyDetailMap';
 import {
   formatIndianPrice,
+  formatListingPrice,
+  listingRateSuffix,
   formatIndianNumber,
   formatPricePerSqFt,
   formatArea,
@@ -108,10 +110,11 @@ export default function PropertyDetailPage() {
   const isLease = property.transaction_type === 'lease';
   const isPg = property.transaction_type === 'pg';
   const isRental = isRent || isLease || isPg;
-  const priceDisplay = formatIndianPrice(property.price, { perMonth: isRental });
+  const priceDisplay = formatListingPrice(property);
   const squareFeet = propertyAreaSqFt(property.attributes);
-  const pricePerSqFt = squareFeet ? formatPricePerSqFt(property.price, squareFeet) : '';
-  const totalMonthlyRental = isRental ? property.price + (property.maintenance_charge || 0) : 0;
+  const pricePerSqFt = squareFeet && property.currency === 'INR' ? formatPricePerSqFt(property.price, squareFeet) : '';
+  const monthlyMultiplier = property.rental_frequency && { day: 365 / 12, week: 52 / 12, month: 1, year: 1 / 12 }[property.rental_frequency];
+  const totalMonthlyRental = isRental && monthlyMultiplier ? property.price * monthlyMultiplier + (property.maintenance_charge || 0) : null;
   const isFavorited = favoriteIds.includes(property.id);
   const compared = isCompared(property.id);
   const sampleEmi = !isRental
@@ -362,7 +365,7 @@ export default function PropertyDetailPage() {
                 {priceDisplay}
               </div>
               {pricePerSqFt && (
-                <div className="text-xs text-stone-500 font-semibold mt-0.5">{pricePerSqFt}</div>
+                <div className="text-xs text-stone-500 font-semibold mt-0.5">{pricePerSqFt}{listingRateSuffix(property)}</div>
               )}
             </div>
 
@@ -376,12 +379,12 @@ export default function PropertyDetailPage() {
               </div>
               {isRental && (
                 <>
-                  <div className="flex justify-between">
-                    <span>Total Monthly Cost:</span>
+                  {totalMonthlyRental !== null && <div className="flex justify-between">
+                    <span>Estimated monthly cost</span>
                     <span className="font-bold text-[var(--action)]">
-                      ₹{formatIndianNumber(totalMonthlyRental)} / mo
+                      ₹{formatIndianNumber(Math.round(totalMonthlyRental))} / mo
                     </span>
-                  </div>
+                  </div>}
                   <div className="flex justify-between">
                     <span>Security Deposit:</span>
                     <span className="font-bold text-stone-800">

@@ -20,11 +20,13 @@ interface CompareContextValue {
 
 const CompareContext = createContext<CompareContextValue | null>(null);
 
-export async function fetchComparedProperty(id: string, signal?: AbortSignal): Promise<Property | null> {
-  const response = await fetch(`/api/properties/${id}`, { signal });
-  if (!response.ok) return null;
-  const { data } = await response.json();
-  return data?.status === 'published' && data.id === id && (!data.expires_at || Date.parse(data.expires_at) > Date.now()) ? data : null;
+export async function fetchComparison(ids: string[], signal?: AbortSignal): Promise<Property[]> {
+  if (!ids.length) return [];
+  const query = new URLSearchParams({ ids: ids.join(','), limit: String(ids.length) });
+  const response = await fetch(`/api/properties?${query}`, { cache: 'no-store', signal });
+  if (!response.ok) throw new Error('Could not load comparison');
+  const { data } = await response.json() as { data: Property[] };
+  return ids.flatMap((id) => data.filter((property) => property.id === id && property.status === 'published'));
 }
 
 export function CompareProvider({ children }: { children: ReactNode }) {
@@ -42,10 +44,11 @@ export function CompareProvider({ children }: { children: ReactNode }) {
         ? legacy.map((item) => item?.id)
         : JSON.parse(saved ?? '[]'));
       setIds((current) => comparisonIds([...current, ...restored]));
-      void Promise.allSettled(restored.map((id) => fetchComparedProperty(id, controller.signal))).then((results) => {
+      void fetchComparison(restored, controller.signal).then((properties) => {
         if (controller.signal.aborted) return;
-        const properties = results.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
         setKnown((current) => ({ ...Object.fromEntries(properties.map((property) => [property.id, property])), ...current }));
+      }).catch(() => {
+        // Retain the selected IDs if the network is unavailable.
       });
     } catch {
       // Comparison remains usable when local storage is unavailable.

@@ -3,7 +3,7 @@
 // Indian Real Estate Currency, Area & Phone Formatters
 // ==============================================================================
 
-import { AreaUnit } from '@/types';
+import type { AreaUnit, Property } from '@/types';
 import { AREA_UNITS } from '@/features/calculators/area';
 
 /**
@@ -36,6 +36,18 @@ export function formatIndianPrice(amount: number, options?: { perMonth?: boolean
   // Format with Indian commas for smaller numbers
   const indianFormatted = formatIndianNumber(amount);
   return `₹${indianFormatted}${suffix ? ' ' + suffix : ''}`;
+}
+
+export function listingRateSuffix(property: Pick<Property, 'transaction_type' | 'rental_frequency'>): string {
+  if (property.transaction_type === 'buy') return '';
+  return property.rental_frequency ? ` / ${property.rental_frequency}` : ' (period unspecified)';
+}
+
+export function formatListingPrice(property: Pick<Property, 'price' | 'currency' | 'transaction_type' | 'rental_frequency'>): string {
+  const amount = property.currency && property.currency !== 'INR'
+    ? `${property.currency} ${formatIndianNumber(property.price)}`
+    : formatIndianPrice(property.price);
+  return amount + listingRateSuffix(property);
 }
 
 /**

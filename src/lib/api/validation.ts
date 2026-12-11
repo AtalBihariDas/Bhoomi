@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_COMPARE } from '@/lib/compare/selection';
 import { AREA_CONVENTIONS, AREA_CONVENTION_OPTIONS, AREA_UNIT_OPTIONS, sqFtFactor } from '@/features/calculators/area';
 
 export const id = z.uuid();
@@ -60,6 +61,7 @@ const csv = <T>(element: z.ZodType<T, string>) => z.string().max(180)
 export const searchInput = z.object({
   query: text(160).optional(), city: text(100).optional(), state: text(100).optional(), locality: text(160).optional(),
   type: transaction.optional(), category: category.optional(),
+  ids: csv(id).refine((value) => value.split(',').length <= MAX_COMPARE).optional(),
   minPrice: z.coerce.number().min(0).max(9999999999).optional(), maxPrice: z.coerce.number().min(0).max(9999999999).optional(),
   minArea: z.coerce.number().min(0).max(99999999).optional(), maxArea: z.coerce.number().min(0).max(99999999).optional(),
   maxMonthlyRent: z.coerce.number().min(0).max(9999999999).optional(),

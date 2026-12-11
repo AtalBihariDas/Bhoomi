@@ -5,17 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { Button, Card } from '@/components/ui/primitives';
-import { formatArea, formatIndianPrice, formatPricePerSqFt } from '@/lib/formatters';
-import { fetchComparedProperty, useCompare } from '@/lib/compare/context';
+import { formatArea, formatIndianPrice, formatListingPrice, formatPricePerSqFt, listingRateSuffix } from '@/lib/formatters';
+import { fetchComparison, useCompare } from '@/lib/compare/context';
 import { comparisonHref, comparisonIds, priceBasis } from '@/lib/compare/selection';
 import { PropertyMap } from '@/features/maps/PropertyMap';
 import { propertyAreaSqFt } from '@/features/calculators/area';
 import type { Property } from '@/types';
-
-function paymentPeriod(property: Property) {
-  if (property.transaction_type === 'buy') return ' · sale';
-  return ` · ${property.transaction_type}${property.rental_frequency ? ` / ${property.rental_frequency}` : ' (period unspecified)'}`;
-}
 
 function location(property: Property) {
   return [property.location?.locality, property.location?.city, property.location?.state].filter(Boolean).join(', ');
@@ -27,15 +22,15 @@ function areaLabel(property: Property) {
 }
 
 const rows = [
-  { label: 'Price', read: (p: Property) => formatIndianPrice(p.price) + paymentPeriod(p), basis: true, key: (p: Property) => p.price },
+  { label: 'Price', read: (p: Property) => `${formatListingPrice(p)} · ${p.transaction_type === 'buy' ? 'sale' : p.transaction_type}`, basis: true, key: (p: Property) => p.price },
   { label: 'Area', read: areaLabel, key: (p: Property) => {
     const sqm = propertyAreaSqFt(p.attributes);
     return sqm ? `${Math.round(sqm * 100)}:${p.attributes?.measurement_type ?? ''}` : null;
   } },
   { label: 'Price per sq ft', read: (p: Property) => {
     const sqft = propertyAreaSqFt(p.attributes);
-    const price = sqft ? formatPricePerSqFt(p.price, sqft) : null;
-    return price ? price + paymentPeriod(p) : null;
+    const price = sqft && p.currency === 'INR' ? formatPricePerSqFt(p.price, sqft) : null;
+    return price ? price + listingRateSuffix(p) : null;
   }, basis: true, key: (p: Property) => {
     const sqft = propertyAreaSqFt(p.attributes);
     return sqft ? Math.round(p.price / sqft) : null;
@@ -71,11 +66,14 @@ export function ComparisonPage({ sharedIds }: { sharedIds?: string }) {
     if (!isShared) return;
     const controller = new AbortController();
     const ids = comparisonIds(lookup.split(','));
-    void Promise.allSettled(ids.map((id) => fetchComparedProperty(id, controller.signal))).then((results) => {
+    void fetchComparison(ids, controller.signal).then((available) => {
       if (controller.signal.aborted) return;
-      const available = results.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
       setShared(available);
       setUnavailable(available.length !== ids.length);
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setShared([]);
+      setUnavailable(true);
     });
     return () => controller.abort();
   }, [isShared, lookup, attempt]);
@@ -83,6 +81,7 @@ export function ComparisonPage({ sharedIds }: { sharedIds?: string }) {
   const mixedBasis = new Set(properties.map(priceBasis)).size > 1;
   const knownBasis = properties.every((p) => p.transaction_type === 'buy' || p.rental_frequency);
   function remove(id: string) {
+    setShareStatus('');
     if (isShared) router.replace(ids.length === 1 ? '/compare?ids=' : comparisonHref(ids.filter((value) => value !== id)));
     else selection.removeCompare(id);
   }
@@ -118,6 +117,9 @@ export function ComparisonPage({ sharedIds }: { sharedIds?: string }) {
           {isShared ? 'Some shared listings could not be loaded. They may no longer be available.' : 'Some selections are still loading or unavailable.'}{' '}
           {isShared && <button type="button" className="underline" onClick={() => { setShared(null); setAttempt((n) => n + 1); }}>Retry</button>}
         </p>
+      )}
+      {!isShared && ids.filter((id) => !properties.some((property) => property.id === id)).map((id) =>
+        <Button type="button" key={id} variant="quiet" onClick={() => remove(id)}>Remove selection {ids.indexOf(id) + 1}</Button>
       )}
       {properties.length === 0 && (!isShared || shared !== null) && <Card className="p-5">Add properties from Explore or a listing’s detail page to build your comparison.</Card>}
       {ids.length > 0 && (

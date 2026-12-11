@@ -6,7 +6,7 @@ import Image from 'next/image';
 import type L from 'leaflet';
 import { LocateFixed, MapPin, RefreshCw, Search, X } from 'lucide-react';
 import { mapAttribution, mapTileUrl } from '@/lib/config/public';
-import { formatIndianPrice } from '@/lib/formatters';
+import { formatListingPrice } from '@/lib/formatters';
 import type { Property } from '@/types';
 import { clusterPropertiesByGrid, formatMarkerPrice, mapViewportBounds } from './mapUtils';
 
@@ -358,12 +358,7 @@ export function PropertyMap({
           </div>
           <div className="space-y-1.5 p-3">
             <p className="text-base font-bold text-[var(--heading)]">
-              {formatIndianPrice(selectedProperty.price, {
-                perMonth:
-                  selectedProperty.transaction_type === 'rent' ||
-                  selectedProperty.transaction_type === 'lease' ||
-                  selectedProperty.transaction_type === 'pg',
-              })}
+              {formatListingPrice(selectedProperty)}
             </p>
             <p className="truncate text-sm font-semibold text-[var(--heading)]">{selectedProperty.title}</p>
             <p className="flex items-center gap-1 truncate text-xs text-[var(--muted)]">
@@ -429,12 +424,7 @@ export function PropertyMap({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-[var(--heading)]">
-                {formatIndianPrice(selectedProperty.price, {
-                  perMonth:
-                    selectedProperty.transaction_type === 'rent' ||
-                    selectedProperty.transaction_type === 'lease' ||
-                    selectedProperty.transaction_type === 'pg',
-                })}
+                {formatListingPrice(selectedProperty)}
               </p>
               <p className="truncate text-xs font-semibold text-[var(--heading)]">{selectedProperty.title}</p>
               <p className="truncate text-[11px] text-[var(--muted)]">

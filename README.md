@@ -17,7 +17,7 @@ npx supabase db push
 npx supabase migration list
 ```
 
-Create a **Free** project at [Supabase](https://supabase.com/dashboard) before linking. Find the project reference in **Settings → General**. Use a fresh dedicated project. The CLI applies versions `001` through `012` in order. Version `004` is intentionally a no-op. Check that `supabase migration list` reports all twelve versions as applied remotely. The original demo seed is archived under `supabase/legacy`; leave it out of the migration run. On an existing database, test on a backed-up staging copy first. The migration replaces prototype grants and policies, renames `property_media` and `audit_logs`, and creates a private image bucket.
+Create a **Free** project at [Supabase](https://supabase.com/dashboard) before linking. Find the project reference in **Settings → General**. Use a fresh dedicated project. The CLI applies versions `001` through `013` in order. Version `004` is intentionally a no-op. Check that `supabase migration list` reports all thirteen versions as applied remotely. The original demo seed is archived under `supabase/legacy`; leave it out of the migration run. On an existing database, test on a backed-up staging copy first. The migration replaces prototype grants and policies, renames `property_media` and `audit_logs`, and creates a private image bucket.
 
 Get the **Project URL** from the project's **Connect** dialog. Get the **Publishable key** there or under **Project Settings → API Keys → Publishable key**. It starts with `sb_publishable_`. Use the HTTPS API URL, not the PostgreSQL connection string. Copy these two values into `.env.local`, which Git ignores. The database password is only for CLI/database administration and the Google client secret belongs in the provider dashboard.
 
@@ -28,6 +28,14 @@ BHOOMI_APP_URL=http://localhost:3000
 ```
 
 No service-role key is required. The app uses Leaflet and OpenStreetMap without a Maps billing account.
+
+## Property tools
+
+Open **Property Tools** from Customer Mode or use the calculator links on a property detail, comparison or listing wizard. Comparisons hold up to three public listings. Saved selections contain listing IDs in the current browser, and shared comparison URLs open independently of those selections.
+
+EMI and affordability inputs stay in the browser. **Find properties within my budget** passes only the derived filter values to Explore. A rental budget uses a monthly equivalent of the advertised base price, with the deposit cap applied separately. Bills and other housing costs can be entered in the calculator. For EMI exports, choose the annual or monthly schedule, then select **Print / Save PDF** and choose your browser’s PDF destination.
+
+Deploy `013_phase8_property_tools.sql` before releasing Phase 8. It recalculates the stored square-metre value, preserves the original area and convention, and enables normalized area filtering and comparison lookup. PostgreSQL rebuilds the generated area column inside a transaction. Back up an existing database and test the migration on a separate development project before pushing to the hosted database. Local area factors and references are listed at `/land-area-sources`.
 
 ## Maps and address lookup
 

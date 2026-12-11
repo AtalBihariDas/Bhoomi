@@ -5,6 +5,11 @@ BEGIN;
 CREATE FUNCTION public.bhoomi_area_sqm_factor(unit text, convention text)
 RETURNS numeric LANGUAGE sql IMMUTABLE STRICT SET search_path='' AS $$
   SELECT CASE
+    -- Older clients could supply a marla convention with any original unit.
+    -- Preserve the established normalization of those fixed-unit records.
+    WHEN convention IN ('marla_225','marla_272_25') AND unit IN ('sq_ft','sq_yard','acre','guntha')
+      THEN CASE unit WHEN 'sq_ft' THEN 0.09290304 WHEN 'sq_yard' THEN 0.83612736
+        WHEN 'acre' THEN 4046.8564224 WHEN 'guntha' THEN 101.17141056 END
     WHEN convention = 'standard' THEN CASE unit
       WHEN 'sq_ft' THEN 0.09290304
       WHEN 'sq_m' THEN 1
@@ -56,6 +61,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, ext
     JOIN public.property_locations l ON l.property_id = p.id
     JOIN public.property_attributes a ON a.property_id = p.id
     WHERE public.bhoomi_visible(p)
+      AND (filters->>'ids' IS NULL OR p.id::text = ANY(string_to_array(filters->>'ids', ',')))
       AND (filters->>'city' IS NULL OR lower(l.city) = lower(filters->>'city'))
       AND (filters->>'state' IS NULL OR lower(l.state) = lower(filters->>'state'))
       AND (filters->>'locality' IS NULL OR lower(l.locality) = lower(filters->>'locality'))
