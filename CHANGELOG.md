@@ -12,3 +12,4 @@
 - Applied hosted Supabase migrations (`001`–`009`, including `extensions` `search_path` fixes), verified live Google OAuth and two-account acceptance flows, and allowed optional `change_reason` on listing status updates.
 - Closed Phase 3 with final acceptance documentation and Windows `--webpack` dev/build verification guidance.
 - Implemented Phase 4 switchable Customer and Property Lister interfaces with separate route groups, header mode switcher, `/saved`, `/tools`, `/inquiries`, `/dashboard` live metrics, `/my-properties`, `/lister/profile`, and unsaved draft preservation.
+- Implemented Phase 5 simplified 3-step property submission wizard, context-sensitive forms, client-side WebP compression, listing quality checker, duplicate warnings, and full listing lifecycle management (`010_phase5_listing_management.sql`).
