@@ -85,7 +85,7 @@ function MessageThread({ thread, userId }: { thread: Conversation; userId: strin
 }
 
 export default function Inbox({ userId, initialThread }: { userId: string; initialThread?: string }) {
-  const { notices, notificationsError, markNotificationRead } = useAuth();
+  const { notices, notificationsError, notificationsLoading, markNotificationRead } = useAuth();
   const [threads, setThreads] = useState<Conversation[]>([]);
   const [thread, setThread] = useState(initialThread);
   const [loading, setLoading] = useState(true);
@@ -128,7 +128,8 @@ export default function Inbox({ userId, initialThread }: { userId: string; initi
     <section className="ui-card space-y-3 p-4" aria-labelledby="notifications-heading">
       <h2 className="font-semibold" id="notifications-heading">Notifications</h2>
       {(noticeError || notificationsError) && <p role="alert">{noticeError || notificationsError}</p>}
-      {!notificationsError && !notices.length && <p className="text-sm">No notifications yet.</p>}
+      {notificationsLoading && <p role="status">Loading notifications…</p>}
+      {!notificationsLoading && !notificationsError && !notices.length && <p className="text-sm">No notifications yet.</p>}
       {notices.map((notice) => {
         const target = notice.payload.conversation_id;
         const label = notice.kind === 'listing_moderated'

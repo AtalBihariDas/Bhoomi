@@ -16,9 +16,11 @@ interface MemberContext {
   user: UserProfile | null;
   favoriteIds: string[];
   pendingFavorites: ReadonlySet<string>;
+  favoriteError: string;
   toggleFavorite: (id: string, saved: boolean) => Promise<void>;
   notices: MemberNotice[];
   notificationsError: string;
+  notificationsLoading: boolean;
   unreadNotifications: number;
   markNotificationRead: (id: string) => Promise<void>;
 }
@@ -28,10 +30,12 @@ const AuthContext = createContext<MemberContext | null>(null);
 export function AuthProvider({ children, profile }: { children: ReactNode; profile: UserProfile | null }) {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [pendingFavorites, setPendingFavorites] = useState<ReadonlySet<string>>(new Set());
+  const [favoriteError, setFavoriteError] = useState('');
   const favoriteWrites = useRef(new Set<string>());
   const favoriteRevision = useRef(0);
   const [notices, setNotices] = useState<MemberNotice[]>([]);
   const [notificationsError, setNotificationsError] = useState('');
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const noticeWrites = useRef(new Set<string>());
   const noticeRevision = useRef(0);
@@ -58,6 +62,8 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
       setNotificationsError('');
     } catch {
       if (!signal.aborted) setNotificationsError('Could not refresh notifications.');
+    } finally {
+      if (!signal.aborted) setNotificationsLoading(false);
     }
   }, []);
 
@@ -66,6 +72,7 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
 
   async function toggleFavorite(id: string, saved: boolean) {
     if (!profile || favoriteWrites.current.has(id)) return;
+    setFavoriteError('');
     favoriteWrites.current.add(id);
     favoriteRevision.current++;
     const wasSaved = favoriteIds.includes(id);
@@ -86,7 +93,9 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
       });
     } catch {
       apply(wasSaved);
-      throw new Error('Could not update favourites. Try again.');
+      const message = 'Could not update favourites. Try again.';
+      setFavoriteError(message);
+      throw new Error(message);
     } finally {
       favoriteRevision.current++;
       favoriteWrites.current.delete(id);
@@ -115,8 +124,8 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
 
   return (
     <AuthContext.Provider value={{
-      user: profile, favoriteIds, pendingFavorites, toggleFavorite,
-      notices, notificationsError, unreadNotifications, markNotificationRead,
+      user: profile, favoriteIds, pendingFavorites, favoriteError, toggleFavorite,
+      notices, notificationsError, notificationsLoading, unreadNotifications, markNotificationRead,
     }}>
       {children}
     </AuthContext.Provider>

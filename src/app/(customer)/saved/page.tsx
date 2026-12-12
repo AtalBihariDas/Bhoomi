@@ -16,7 +16,7 @@ interface SavedSearch {
 }
 
 export default function SavedPropertiesPage() {
-  const { user, favoriteIds } = useAuth();
+  const { user, favoriteIds, favoriteError } = useAuth();
   const [properties, setProperties] = useState<Property[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [loadedKey, setLoadedKey] = useState<string>('');
@@ -104,9 +104,9 @@ export default function SavedPropertiesPage() {
         </Link>
       </div>
 
-      {error && (
+      {(error || favoriteError) && (
         <p role="alert" className="ui-card p-4 text-sm text-red-700">
-          {error}
+          {error || favoriteError}
         </p>
       )}
 

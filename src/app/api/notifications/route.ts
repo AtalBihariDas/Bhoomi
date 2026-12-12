@@ -6,7 +6,7 @@ import { id } from '@/lib/api/validation';
 export const GET = route(async () => {
   const db = await database('member');
   const [activity, unread] = await Promise.all([
-    db.from('notifications').select('id,kind,payload,read_at').order('created_at', { ascending: false }).limit(100),
+    db.from('notifications').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
     db.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null),
   ]);
   const data = queryResult(activity);
