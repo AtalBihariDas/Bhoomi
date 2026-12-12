@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, EmptyState } from '@/components/ui/primitives';
 import { requestApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/context';
@@ -15,6 +15,8 @@ function MessageThread({ thread, userId }: { thread: Conversation; userId: strin
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const revision = useRef(0);
+  const transcript = useRef<HTMLOListElement>(null);
+  const followLatest = useRef(true);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [sendError, setSendError] = useState('');
@@ -36,6 +38,11 @@ function MessageThread({ thread, userId }: { thread: Conversation; userId: strin
 
   useForegroundRefresh(refresh, 12_000);
 
+  useLayoutEffect(() => {
+    const list = transcript.current;
+    if (list && followLatest.current) list.scrollTop = list.scrollHeight;
+  }, [messages]);
+
   async function send(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
@@ -50,6 +57,7 @@ function MessageThread({ thread, userId }: { thread: Conversation; userId: strin
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body }),
       });
+      followLatest.current = true;
       setMessages((current) => current.some(({ id }) => id === data.id) ? current : [...current, data]);
       setDraft('');
     } catch (error) {
@@ -66,7 +74,10 @@ function MessageThread({ thread, userId }: { thread: Conversation; userId: strin
     {loadError && <p role="alert">{loadError}</p>}
     {loading && <p role="status">Loading messages…</p>}
     {!loading && !loadError && messages.length === 0 && <p>No messages yet.</p>}
-    <ol className="max-h-[55vh] space-y-2 overflow-y-auto" aria-live="polite">
+    <ol ref={transcript} onScroll={(event) => {
+      const list = event.currentTarget;
+      followLatest.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+    }} className="max-h-[55vh] space-y-2 overflow-y-auto" aria-live="polite">
       {messages.map((item) => <li key={item.id} className="rounded-xl bg-[var(--sage)] p-3">
         <p className="text-xs font-semibold">{item.sender_id === userId ? 'You' : 'Other participant'}</p>
         <p className="whitespace-pre-wrap break-words">{item.body}</p>
