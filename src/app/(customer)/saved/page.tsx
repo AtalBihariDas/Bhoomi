@@ -23,7 +23,10 @@ export default function SavedPropertiesPage() {
   const [error, setError] = useState('');
 
   const requestKey = user ? `${user.id}:${favoriteIds.join(',')}` : '';
-  const loading = Boolean(user) && loadedKey !== requestKey;
+  const loading = Boolean(user) && !loadedKey.startsWith(`${user?.id}:`);
+  const visibleProperties = loadedKey.startsWith(`${user?.id}:`)
+    ? properties.filter((property) => favoriteIds.includes(property.id))
+    : [];
 
   useEffect(() => {
     if (!user) return;
@@ -109,7 +112,7 @@ export default function SavedPropertiesPage() {
 
       {loading ? (
         <ListingSkeleton />
-      ) : properties.length === 0 ? (
+      ) : visibleProperties.length === 0 ? (
         <EmptyState
           title="No saved properties yet"
           description="Tap the heart icon on any property card or detail page to save it here."
@@ -120,7 +123,7 @@ export default function SavedPropertiesPage() {
           }
         />
       ) : (
-        <PropertyGrid properties={properties} />
+        <PropertyGrid properties={visibleProperties} />
       )}
 
       <section aria-labelledby="saved-searches-heading" className="space-y-4">

@@ -26,7 +26,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AuthProvider profile={profile}>
+        <AuthProvider key={profile?.id ?? 'guest'} profile={profile}>
           <CompareProvider>
             <ModeProvider initialMode={initialMode}>{children}</ModeProvider>
           </CompareProvider>

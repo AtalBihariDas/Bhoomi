@@ -46,7 +46,8 @@ export default function PropertyDetailPage() {
   const router = useRouter();
   const id = params?.id as string;
 
-  const { user, favoriteIds, toggleFavorite } = useAuth();
+  const [favoriteError, setFavoriteError] = useState('');
+  const { user, favoriteIds, pendingFavorites, toggleFavorite } = useAuth();
   const { isCompared, toggleCompare } = useCompare();
   const [similarListings, setSimilarListings] = useState<Property[]>([]);
   const [property, setProperty] = useState<Property | null>(null);
@@ -436,6 +437,7 @@ export default function PropertyDetailPage() {
                 Send Inquiry &amp; Request Visit
               </button>
 
+              {favoriteError && <p role="alert" className="text-xs text-red-700">{favoriteError}</p>}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -444,8 +446,11 @@ export default function PropertyDetailPage() {
                       router.push(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
                       return;
                     }
-                    void toggleFavorite(property.id, !isFavorited);
+                    setFavoriteError('');
+                    void toggleFavorite(property.id, !isFavorited).catch(() => setFavoriteError('Could not update favourites. Try again.'));
                   }}
+                  disabled={pendingFavorites.has(property.id)}
+                  aria-pressed={isFavorited}
                   className="ui-button ui-button-secondary !min-h-10 text-xs"
                 >
                   <Heart size={14} className={isFavorited ? 'fill-rose-600 text-rose-600' : ''} />

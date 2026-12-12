@@ -1,84 +1,130 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { requestApi } from '@/lib/api/client';
+import { useForegroundRefresh } from '@/lib/client/foreground-refresh';
 import type { UserProfile } from '@/types';
 
-const AuthContext = createContext({
-  user: null as UserProfile | null,
-  favoriteIds: [] as string[],
-  unreadNotifications: 0,
-  toggleFavorite: async (_id: string, _saved: boolean) => {},
-  refreshNotifications: async () => {},
-});
+export interface MemberNotice {
+  id: string;
+  kind: string;
+  payload: { conversation_id?: string; status?: string };
+  read_at: string | null;
+}
+
+interface MemberContext {
+  user: UserProfile | null;
+  favoriteIds: string[];
+  pendingFavorites: ReadonlySet<string>;
+  toggleFavorite: (id: string, saved: boolean) => Promise<void>;
+  notices: MemberNotice[];
+  notificationsError: string;
+  unreadNotifications: number;
+  markNotificationRead: (id: string) => Promise<void>;
+}
+
+const AuthContext = createContext<MemberContext | null>(null);
 
 export function AuthProvider({ children, profile }: { children: ReactNode; profile: UserProfile | null }) {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [pendingFavorites, setPendingFavorites] = useState<ReadonlySet<string>>(new Set());
+  const favoriteWrites = useRef(new Set<string>());
+  const favoriteRevision = useRef(0);
+  const [notices, setNotices] = useState<MemberNotice[]>([]);
+  const [notificationsError, setNotificationsError] = useState('');
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const userId = profile?.id;
+  const noticeWrites = useRef(new Set<string>());
+  const noticeRevision = useRef(0);
 
-  const refreshNotifications = useCallback(async () => {
-    if (!userId) return;
+  const refreshFavorites = useCallback(async (signal: AbortSignal) => {
+    const revision = favoriteRevision.current;
     try {
-      const res = await fetch('/api/notifications');
-      const result = await res.json();
-      if (result.success && Array.isArray(result.data)) {
-        setUnreadNotifications(result.data.filter((n: { read_at: string | null }) => !n.read_at).length);
-      }
+      const { data } = await requestApi<{ property_id: string }[]>('/api/favorites', { signal });
+      if (signal.aborted || favoriteWrites.current.size || revision !== favoriteRevision.current) return;
+      const ids = data.map((row) => row.property_id).sort();
+      setFavoriteIds((current) => current.length === ids.length && current.every((id, i) => id === ids[i]) ? current : ids);
     } catch {
-      // Ignore transient notification fetch errors.
+      // Retain the last known favourites when the network is unavailable.
     }
-  }, [userId]);
+  }, []);
 
-  useEffect(() => {
-    if (!userId) return;
-    const controller = new AbortController();
+  const refreshNotifications = useCallback(async (signal: AbortSignal) => {
+    const revision = noticeRevision.current;
+    try {
+      const { data, unreadCount } = await requestApi<MemberNotice[], { unreadCount?: number }>('/api/notifications', { signal });
+      if (signal.aborted || noticeWrites.current.size || revision !== noticeRevision.current) return;
+      setNotices(data);
+      setUnreadNotifications(unreadCount ?? data.filter((notice) => !notice.read_at).length);
+      setNotificationsError('');
+    } catch {
+      if (!signal.aborted) setNotificationsError('Could not refresh notifications.');
+    }
+  }, []);
 
-    fetch('/api/favorites', { signal: controller.signal })
-      .then((response) => response.json())
-      .then((result) => {
-        if (result.success && !controller.signal.aborted) {
-          setFavoriteIds(result.data.map((row: { property_id: string }) => row.property_id));
-        }
-      })
-      .catch(() => {});
-
-    fetch('/api/notifications', { signal: controller.signal })
-      .then((response) => response.json())
-      .then((result) => {
-        if (result.success && Array.isArray(result.data) && !controller.signal.aborted) {
-          setUnreadNotifications(result.data.filter((n: { read_at: string | null }) => !n.read_at).length);
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
-  }, [userId]);
+  useForegroundRefresh(refreshFavorites, 60_000, Boolean(profile));
+  useForegroundRefresh(refreshNotifications, 30_000, Boolean(profile));
 
   async function toggleFavorite(id: string, saved: boolean) {
-    const response = await fetch('/api/favorites', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ property_id: id, saved }),
-    });
-    if (!response.ok) throw new Error('Could not update favourites. Try again.');
-    setFavoriteIds((current) => (saved ? [...new Set([...current, id])] : current.filter((item) => item !== id)));
+    if (!profile || favoriteWrites.current.has(id)) return;
+    favoriteWrites.current.add(id);
+    favoriteRevision.current++;
+    const wasSaved = favoriteIds.includes(id);
+    setPendingFavorites(new Set(favoriteWrites.current));
+
+    function apply(value: boolean) {
+      setFavoriteIds((current) => value
+        ? [...new Set([...current, id])].sort()
+        : current.filter((item) => item !== id));
+    }
+
+    apply(saved);
+    try {
+      await requestApi('/api/favorites', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ property_id: id, saved }),
+      });
+    } catch {
+      apply(wasSaved);
+      throw new Error('Could not update favourites. Try again.');
+    } finally {
+      favoriteRevision.current++;
+      favoriteWrites.current.delete(id);
+      setPendingFavorites(new Set(favoriteWrites.current));
+    }
+  }
+
+  async function markNotificationRead(id: string) {
+    if (!notices.some((notice) => notice.id === id && !notice.read_at) || noticeWrites.current.has(id)) return;
+    noticeWrites.current.add(id);
+    noticeRevision.current++;
+    try {
+      await requestApi('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      const now = new Date().toISOString();
+      setNotices((current) => current.map((notice) => notice.id === id ? { ...notice, read_at: now } : notice));
+      setUnreadNotifications((current) => Math.max(0, current - 1));
+    } finally {
+      noticeRevision.current++;
+      noticeWrites.current.delete(id);
+    }
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        user: profile,
-        favoriteIds: userId ? favoriteIds : [],
-        unreadNotifications: userId ? unreadNotifications : 0,
-        toggleFavorite,
-        refreshNotifications,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user: profile, favoriteIds, pendingFavorites, toggleFavorite,
+      notices, notificationsError, unreadNotifications, markNotificationRead,
+    }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('AuthProvider is required.');
+  return context;
 }
