@@ -113,6 +113,15 @@ async function publicChecks() {
   const missing = await page.goto(`${origin}/__missing_test_route`);
   assert.equal(missing.status(), 404);
   await page.getByRole('heading', { name: 'Page not found', level: 1 }).waitFor();
+  const detailPath = `/properties/${properties[0].id}`;
+  await page.route(`**/api${detailPath}`, (route) => route.fulfill({
+    status: 503, json: { success: false },
+  }), { times: 1 });
+  await page.goto(origin + detailPath);
+  await page.getByRole('heading', { name: 'Could not load this property' }).waitFor();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('heading', { name: 'Garden home', level: 1 }).waitFor();
+  await noOverflow(page);
   await session.close();
 }
 

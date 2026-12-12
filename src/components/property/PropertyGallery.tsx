@@ -96,7 +96,7 @@ export function PropertyGallery({ media, title }: PropertyGalleryProps) {
                 selectedIndex === idx ? 'border-brand-700 ring-2 ring-brand-700/20' : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
-              <Image src={img.url} unoptimized={img.url.startsWith('/api/property-images/')} alt={img.caption || `Photo ${idx + 1}`} fill className="object-cover" />
+              <Image src={img.url} unoptimized={img.url.startsWith('/api/property-images/')} alt={img.caption || `Photo ${idx + 1}`} fill sizes="(min-width: 640px) 96px, 80px" className="object-cover" />
             </button>
           ))}
         </div>
@@ -110,6 +110,7 @@ export function PropertyGallery({ media, title }: PropertyGalleryProps) {
               src={activeImage.url} unoptimized={activeImage.url.startsWith('/api/property-images/')}
               alt={activeImage.caption || title}
               fill
+              sizes="(min-width: 1024px) 960px, 95vw"
               className="object-contain"
             />
           </div>

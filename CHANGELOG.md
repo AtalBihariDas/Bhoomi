@@ -19,3 +19,5 @@
 - Verified the merged Phase 8 build against the hosted public database and documented the Free-plan backup and private-preview acceptance procedure.
 - Applied hosted migrations 012 and 013 through the Supabase SQL Editor, confirmed all 13 history entries, and passed the rollback-only hosted regression suite.
 - Added foreground updates for favourites, conversations, notifications and administration. Favourites roll back failed writes, and the inbox and header share the unread count.
+- Batched saved property requests, added localized page recovery and 404 states, tightened image sources and browser response headers, and corrected duplicate page landmarks.
+- Added a reproducible Chromium and axe release suite and documented free hosting and teammate setup.

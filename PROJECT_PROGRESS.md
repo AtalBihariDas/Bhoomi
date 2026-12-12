@@ -270,3 +270,14 @@ npm test
 npm run build -- --webpack
 npm audit --audit-level=high
 ```
+
+## Phase 10 — Release readiness
+
+PR #12 was merged at `2db9a5a1817adfe5e56c1452a37fc95c4fed29ff`. The review follow-up in PR #13 reached `main` before Phase 10 began. The Phase 9 fixes preserve the latest-message position, refresh favourites after an overlapping first load, and clear staff data after access is denied. TypeScript, 51 tests, webpack, lint and audit passed for Phase 9. Chromium exercised the fixes with synthetic accounts.
+
+Recovery checked accessible Bhoomi worktrees, local and remote branches, recent PRs, stashes, reflogs, worktree changes and unreachable local commits. No Phase 10 checkpoint was found. The earlier Astra session was not available in the selected Cloud workspace. Phase 10 reconstructs the requested release work on `phase-10/release-readiness` and [draft PR #14](https://github.com/AtalBihariDas/Bhoomi/pull/14).
+
+- Saved properties use one application request with bounded database batches. Public visibility and expiry rules remain in the existing search RPC. Saved search failures show a retry independently of saved listings.
+- Page-level error and 404 views offer a recovery route. Comparison and property tools use the existing main landmark, and the image optimizer permits the two external hosts used by the app. Media stored in Supabase still uses the app’s existing access-controlled image endpoint.
+- Browser headers cover MIME sniffing, referrer policy, and camera, microphone and same-origin location permissions. Playwright Core and axe-core are test-only dependencies. The browser suite uses synthetic accounts.
+- Free deployment and teammate collaboration steps are documented. No new migrations, credential changes, or hosting changes are required for this branch.

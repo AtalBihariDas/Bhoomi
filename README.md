@@ -10,6 +10,13 @@ Use Node.js 22.13+ in the 22 series or Node.js 24+.
 npm ci
 (umask 077; cp .env.example .env.local)
 chmod 600 .env.local
+```
+
+Fill in `.env.local` with the values below and run `npm run dev`. Teammates using the existing development database can start the app as soon as they have the project URL and publishable key.
+
+For a newly provisioned development database, use the Supabase CLI. Review the linked project and dry run before applying migrations.
+
+```sh
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push --dry-run
@@ -94,6 +101,15 @@ Include administrators in the allowlist before enabling restrictions. To have Su
 
 Each teammate can use their own free project by following the database and Google setup, or use the team's development Project URL and publishable key in a private local `.env.local`. Team members need their Google addresses added to the OAuth test audience while the Google app is in Testing. If the Supabase allowlist is enabled, also add them to `allowed_users`. Invite teammates to the Supabase organization separately if they need dashboard or migration access.
 
+## Free hosting preparation
+
+Use the existing Supabase Free project. Bhoomi’s non-commercial college project can use Vercel Hobby subject to the published eligibility and usage limits. Review those limits and the OpenStreetMap tile policy before sharing the deployment. Keep usage within the free plans. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase Free plan](https://supabase.com/pricing) · [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/)
+
+1. Import the GitHub repository into the hosting dashboard as a Next.js project. Use Node.js 24 and the install command `npm ci`. Set the build command to `npm run build -- --webpack`.
+2. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `BHOOMI_APP_URL` for the deployment. The last value must be the exact HTTPS origin for that environment, without a path. Publishable configuration can be entered in the host’s settings. Keep database and OAuth credentials in the tools that administer them.
+3. Check Supabase’s migration history through `013`. The existing Bhoomi project already has these migrations. For a new deployment origin, keep the existing redirect allowlist entries and add `https://YOUR_DEPLOYMENT_HOST/auth/callback`. The Google Cloud OAuth redirect remains the existing Supabase provider callback.
+4. Open the deployed home, Explore, Tools, and sign-in pages. Complete the hosted acceptance checklist with approved test accounts before sharing the deployment. Document the verified URL and deployment commit in the release PR. If the application build must be rolled back, redeploy the previous Git revision using the existing database.
+
 ## Verify the project
 
 ```sh
@@ -103,6 +119,16 @@ npm test
 npm run build -- --webpack
 npm audit
 ```
+
+To run browser checks with synthetic accounts, install a local Chromium through Playwright and run the suite. The runner starts Bhoomi and the fixture on loopback ports. It uses the fixture for listing and account data.
+
+```sh
+npx playwright-core install chromium
+npm run test:e2e
+npm run test:e2e -- --production
+```
+
+Use `BHOOMI_CHROMIUM_PATH` to select an installed Chromium or `BHOOMI_E2E_PORT` if port 3410 is in use. Run production mode in a separate checkout or stop any app instance using that checkout’s `.next` build. The suite covers mobile through 4K, keyboard entry, page landmarks, axe checks, protected routes, response headers, comparison, favourites, inbox and administration. Hosted Google OAuth and populated browser acceptance have their own checklist below.
 
 On Windows environments where PowerShell script execution is restricted or where Turbopack cannot create `.next/node_modules` junction points or loopback worker IPC connections (`os error 5` / `connect EACCES 127.0.0.1`), use `npm.cmd` / `npx.cmd` with Next.js's built-in Webpack flag:
 
