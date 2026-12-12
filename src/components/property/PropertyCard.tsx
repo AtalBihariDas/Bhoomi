@@ -44,10 +44,10 @@ export function PropertyCard({
   onHover,
   onClick,
 }: PropertyCardProps) {
-  const { user, favoriteIds, toggleFavorite } = useAuth();
+  const { user, favoriteIds, pendingFavorites, toggleFavorite } = useAuth();
   const { isCompared, toggleCompare } = useCompare();
   const router = useRouter();
-  const [saving, setSaving] = useState(false);
+  const saving = pendingFavorites.has(property.id);
   const [favoriteError, setFavoriteError] = useState('');
   const isFavorited = favoriteIds.includes(property.id);
   const compared = isCompared(property.id);
@@ -57,14 +57,11 @@ export function PropertyCard({
       router.push('/auth/login?next=' + encodeURIComponent(location.pathname + location.search));
       return;
     }
-    setSaving(true);
     setFavoriteError('');
     try {
       await toggleFavorite(property.id,!isFavorited);
     } catch (error) {
       setFavoriteError(error instanceof Error ? error.message : 'Could not save property.');
-    } finally {
-      setSaving(false);
     }
   }
 
