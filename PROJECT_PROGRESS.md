@@ -243,3 +243,9 @@ The Supabase SQL Editor confirmed migrations 001–011 and zero property and pro
 The hosted backend regression passed and rolled back all fixtures. It exercised regional area validation and precision, published listing ID search, rent and deposit filtering, public location redaction, listing edits and moderation, inquiries, messages, favorites, allowlisting, Storage ownership and geocoder lease behavior. Counts remained at two Auth accounts, two profiles, zero properties and zero Storage objects. The rollout used the existing Free project and preserved its accounts, data and access rules.
 
 The [archived SQL Editor scripts](supabase/operations/phase8-hosted/README.md) contain the exact dry-run and apply transactions. The preview continues to use the merged application build. Live owner Google sign-in and populated browser acceptance remain pending the private callback allowlist entry and an authorized Google sign-in.
+
+### Astra preview access
+
+The Cloud environment still advertises its owner-only HTTP portal on port 3000. The Bhoomi server is healthy. Its home page, sign-in page and hosted property API returned HTTP 200 from within the Cloud environment. The portal rejected unauthenticated access with HTTP 401, and the owner reported an access denial in Astra. This session offers no alternate private preview URL or forwarding action.
+
+Browser OAuth and populated acceptance remain pending. Use the same Codex account and workspace that own the original preview, or run a local checkout with `BHOOMI_APP_URL=http://localhost:3000` and the existing Supabase publishable configuration. The registered local callback is `http://localhost:3000/auth/callback`. Supabase and Google OAuth settings were preserved.
