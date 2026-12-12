@@ -296,3 +296,11 @@ Reviewed the Phase 10 diff on top of `main`. The saved-property batch derives ID
 Rechecked all 51 Vitest tests, TypeScript, the webpack production build, and the Chromium suite at six viewport sizes. ESLint reported zero errors and 29 existing warnings. The dependency audit reported zero vulnerabilities.
 
 Vercel Hobby is the recommended independent deployment target for this non-commercial college project. The session had no Vercel login, project link, or GitHub Vercel installation for Bhoomi. The existing Supabase Auth settings still report Google enabled. [The release runbook](docs/release.md) records how to deploy the exact draft revision, register the stable app redirect, and run hosted acceptance. The Google OAuth client callback and existing database configuration remain unchanged. Draft PR #14 stays open pending the deployment URL and hosted tests.
+
+### Vercel production baseline and remaining acceptance
+
+The owner deployed Bhoomi to [the Vercel Hobby production site](https://bhoomi-pink.vercel.app/) and confirmed Google sign-in, profile access, the lister workspace and the Administration menu. The production app callback is `https://bhoomi-pink.vercel.app/auth/callback` and the owner preserved the existing localhost redirect. This records the owner’s production result. Sign-in on the Phase 10 preview remains pending.
+
+Verified the public production home page, Explore, Tools and listing search API. The API returned zero published listings. Guest requests to the listing wizard and Administration redirected to sign-in. Chromium rendered OpenStreetMap tiles and exercised the zero-interest EMI result, affordability output, and square-foot conversion. Published-listing pins, favourites, populated comparison, authenticated listing and image upload, moderation, messaging, notifications and ordinary-user permissions still require test accounts and synthetic data.
+
+Production served the Next.js default identifying header and did not return the Phase 10 permissions header on the checked route. This public check does not establish that the draft commit is deployed. The Phase 10 preview URL, deployed commit identity and four production build warning lines need Vercel deployment details. The [release runbook](docs/release.md) records the preview redirect, cleanup and log retrieval steps. PR #14 stays open as a draft.

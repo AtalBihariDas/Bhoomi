@@ -28,5 +28,8 @@
 - [ ] Complete owner Google sign-in and populated browser acceptance. The Astra portal denied access. The original owner portal or the registered localhost callback can be used for acceptance.
 - [x] Finish Phase 10 local release verification across mobile to 4K and record the results.
 - [x] Review the Phase 10 draft and rerun local release checks.
-- [ ] Authorize a personal Vercel Hobby project and create an independent hosted acceptance deployment.
+- [x] Confirm the existing Vercel Hobby production origin is reachable.
+- [x] Record the owner’s successful Google OAuth sign-in on production.
+- [ ] Confirm a reachable Vercel deployment with the exact Phase 10 PR head and verify its preview callback.
+- [ ] Review the four production build warnings from the Vercel deployment logs.
 - [ ] Verify the hosted flows and record the deployment URL before marking Phase 10 ready and merging.

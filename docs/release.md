@@ -28,16 +28,26 @@ https://izxsxuravprkzofvsobd.supabase.co/auth/v1/callback
 
 Confirm the Google test audience and optional class allowlist include the approved tester accounts. Keep the existing Supabase migration history 001–013 intact. [Supabase Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
+## Preview for PR #14
+
+In Vercel **Bhoomi → Deployments → Create Deployment**, select `phase-10/release-readiness` or enter the current PR head SHA. Verify the Preview deployment is **Ready** and has that SHA. Copy its branch domain from the deployment details. If the branch domain is stable and reachable for the approved testers, scope `BHOOMI_APP_URL` to that exact HTTPS origin under **Settings → Environment Variables → Preview** for this Git branch. Ensure the existing Supabase project URL and publishable key are set for that preview environment, then redeploy the same revision.
+
+Add the exact preview origin plus `/auth/callback` under Supabase **Authentication → URL Configuration → Redirect URLs**. For example, the callback for `https://example-preview.vercel.app` is `https://example-preview.vercel.app/auth/callback`. Keep the production Site URL and the production and localhost redirect entries. Google’s OAuth client continues to use the existing Supabase callback. Use one verified preview domain throughout the test. If Vercel Authentication restricts the preview, approved testers can sign into Vercel or use a separate Hobby acceptance project with a reachable stable production domain.
+
+For build warnings, open **Bhoomi → Deployments → the relevant deployment → Build Logs**. Capture the warning lines together with the displayed Git revision. Omit credentials and unrelated project data.
+
 ## Hosted release gate
 
 Record the deployment URL, Git SHA, date and result of each check in [PR #14](https://github.com/AtalBihariDas/Bhoomi/pull/14). Use clearly labeled fictional test listings and approved Google accounts.
 
 | Check | Required evidence | Status |
 | --- | --- | --- |
-| Hosted Google sign-in | Complete OAuth, reload to confirm the session, then verify logout and protected routes | Pending |
+| Hosted Google sign-in | Complete OAuth, reload to confirm the session, then verify logout and protected routes | Owner confirmed on production. Phase 10 preview pending. |
 | Listing and image upload | Post a fictional listing, upload a supported image, and confirm the draft and private image are inaccessible to guests | Pending |
 | Moderation and discovery | Approve with an authorized moderator, then verify search, filters, and publication of the listing and image | Pending |
 | Messages and notifications | Send an inquiry from a second account, reply, mark the notification read and confirm the unread count updates | Pending |
 | Maps and calculators | Check approximate map markers and directions, compare published listings, and check EMI, affordability and area conversion | Pending |
 
 Once hosted checks pass, mark the draft ready, check GitHub’s applicable requirements, merge and synchronize `main`. If a deployment must be rolled back, use the prior verified application deployment with the existing database.
+
+Use a unique title prefix such as `BHOOMI-QA-<date>` and keep the IDs of every generated listing, conversation and image. Test ordinary permissions with an approved non-staff account, and use a separate authorized admin session for moderation. Confirm the ordinary account cannot open Administration or edit another user’s listing. Afterward, remove test favourites and archive the synthetic listings so they leave public results. Verify that only the recorded test fixtures enter any subsequent database or Storage cleanup.
