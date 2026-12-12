@@ -249,3 +249,24 @@ The [archived SQL Editor scripts](supabase/operations/phase8-hosted/README.md) c
 The Cloud environment still advertises its owner-only HTTP portal on port 3000. The Bhoomi server is healthy. Its home page, sign-in page and hosted property API returned HTTP 200 from within the Cloud environment. The portal rejected unauthenticated access with HTTP 401, and the owner reported an access denial in Astra. This session offers no alternate private preview URL or forwarding action.
 
 Browser OAuth and populated acceptance remain pending. Use the same Codex account and workspace that own the original preview, or run a local checkout with `BHOOMI_APP_URL=http://localhost:3000` and the existing Supabase publishable configuration. The registered local callback is `http://localhost:3000/auth/callback`. Supabase and Google OAuth settings were preserved.
+
+## Phase 9 — Reactive member and staff workflows
+
+PR #11 was merged at `8c4867b32defa8a3b567f60cebec3d6b3ff81ab7`. The Supabase dashboard confirmed all 13 hosted migration records after the merge. The browser OAuth and populated hosted acceptance tasks remain open.
+
+- Favourites use shared optimistic state with per-listing write protection and rollback. The Saved page removes listings as the shared state changes. Favourites reconcile against the account when the window regains focus and every 60 seconds while visible.
+- The inbox refreshes threads every 30 seconds and the active transcript every 12 seconds while visible. In-flight reads are cancelled when the view is hidden or unmounted. Successful sends render immediately, and earlier requests cannot overwrite them.
+- The header and inbox share a server-counted unread total and notification state. Reading a notice updates both views, and conversation notices link to the corresponding thread.
+- The administration dashboard refreshes every 45 seconds while visible and after staff actions. It keeps the last available result during transient failures, prevents concurrent mutations, shows action errors inline, and supports keyboard selection of queue items.
+- Changes use the existing Supabase permissions and APIs. No migration, new dependency, credential or hosted configuration change is required.
+
+The webpack production build, TypeScript, 51 Vitest tests, ESLint and the dependency audit passed. Chromium exercised failed favourite rollback, the Saved page, local-fixture messaging and incoming refresh, notification read state, moderation, and account suspension at mobile width. The protected workflows used synthetic accounts in an isolated test fixture. Hosted browser acceptance remains pending.
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build -- --webpack
+npm audit --audit-level=high
+```

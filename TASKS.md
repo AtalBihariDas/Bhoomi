@@ -14,7 +14,10 @@
 - [x] Merge the Phase 7 map PR into main.
 - [x] Check hosted Supabase migration history. Versions 001–011 were present at the Phase 8 preflight.
 - [ ] Repeat the signed-in Phase 7 browser flow against hosted OAuth and Storage.
-- [ ] Complete reactive favourites, messaging and notifications.
+- [x] Implement optimistic favourites and reconcile saved state with the signed-in account.
+- [x] Refresh conversations, active messages and shared notifications while the app is visible.
+- [x] Refresh administration records and reconcile moderation and suspension actions.
+- [ ] Run Phase 9 authenticated acceptance against hosted test accounts after the browser sign-in prerequisite.
 - [x] Complete three-property comparison with sharing, persistence, map and differences.
 - [x] Complete EMI, purchase and rent affordability, and India-specific area conversion.
 - [x] Integrate normalized area into the listing wizard, property details and Explore.
