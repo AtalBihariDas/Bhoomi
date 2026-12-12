@@ -270,3 +270,37 @@ npm test
 npm run build -- --webpack
 npm audit --audit-level=high
 ```
+
+## Phase 10 — Release readiness
+
+PR #12 was merged at `2db9a5a1817adfe5e56c1452a37fc95c4fed29ff`. The review follow-up in PR #13 reached `main` before Phase 10 began. The Phase 9 fixes preserve the latest-message position, refresh favourites after an overlapping first load, and clear staff data after access is denied. TypeScript, 51 tests, webpack, lint and audit passed for Phase 9. Chromium exercised the fixes with synthetic accounts.
+
+Recovery checked accessible Bhoomi worktrees, local and remote branches, recent PRs, stashes, reflogs, worktree changes and unreachable local commits. No Phase 10 checkpoint was found. The earlier Astra session was not available in the selected Cloud workspace. Phase 10 reconstructs the requested release work on `phase-10/release-readiness` and [draft PR #14](https://github.com/AtalBihariDas/Bhoomi/pull/14).
+
+- Saved properties use one application request with bounded database batches. Public visibility and expiry rules remain in the existing search RPC. Saved search failures show a retry independently of saved listings.
+- Page-level error and 404 views offer a recovery route. Comparison and property tools use the existing main landmark, and the image optimizer permits the two external hosts used by the app. Media stored in Supabase still uses the app’s existing access-controlled image endpoint.
+- Browser headers cover MIME sniffing, referrer policy, and camera, microphone and same-origin location permissions. Playwright Core and axe-core are test-only dependencies. The browser suite uses synthetic accounts.
+- Free deployment and teammate collaboration steps are documented. No new migrations, credential changes, or hosting changes are required for this branch.
+
+### Release verification
+
+- TypeScript and the webpack production build passed. Vitest passed all 51 tests. ESLint reported zero errors and 29 existing warnings. The dependency audit reported zero vulnerabilities.
+- `npm run test:e2e -- --production` passed at 320×700, 768×1024, 844×390, 1280×800, 1440×900 and 3840×2160. Chromium verified the public pages, comparison, keyboard skip link, 404 response, property-detail retry, protected route boundaries, security headers, and fixture-backed favourites, notifications, inbox and administration. Axe reported zero violations for the checked public pages at 320 px.
+- A fresh local PostgreSQL/PostGIS fixture passed migrations 001–013 and the rollback-only backend regression suite. The hosted migration history and data were left undisturbed.
+- The test-only packages use the Apache-2.0 license for Playwright Core and MPL-2.0 for axe-core. The hosted provider documentation was checked during deployment preparation. Phase 10 remains a draft pending hosted Google OAuth, populated browser acceptance and deployment approval.
+
+### Release review
+
+Reviewed the Phase 10 diff on top of `main`. The saved-property batch derives IDs from the signed-in member’s RLS-protected favourites and returns the existing public listing projection. Debug information and credential values are absent from the release diff. The response header, protected route, cross-origin write rejection, retry and missing-page checks passed in the local Chromium run.
+
+Rechecked all 51 Vitest tests, TypeScript, the webpack production build, and the Chromium suite at six viewport sizes. ESLint reported zero errors and 29 existing warnings. The dependency audit reported zero vulnerabilities.
+
+Vercel Hobby is the recommended independent deployment target for this non-commercial college project. The session had no Vercel login, project link, or GitHub Vercel installation for Bhoomi. The existing Supabase Auth settings still report Google enabled. [The release runbook](docs/release.md) records how to deploy the exact draft revision, register the stable app redirect, and run hosted acceptance. The Google OAuth client callback and existing database configuration remain unchanged. Draft PR #14 stays open pending the deployment URL and hosted tests.
+
+### Vercel production baseline and remaining acceptance
+
+The owner deployed Bhoomi to [the Vercel Hobby production site](https://bhoomi-pink.vercel.app/) and confirmed Google sign-in, profile access, the lister workspace and the Administration menu. The production app callback is `https://bhoomi-pink.vercel.app/auth/callback` and the owner preserved the existing localhost redirect. This records the owner’s production result. Sign-in on the Phase 10 preview remains pending.
+
+Verified the public production home page, Explore, Tools and listing search API. The API returned zero published listings. Guest requests to the listing wizard and Administration redirected to sign-in. Chromium rendered OpenStreetMap tiles and exercised the zero-interest EMI result, affordability output, and square-foot conversion. Published-listing pins, favourites, populated comparison, authenticated listing and image upload, moderation, messaging, notifications and ordinary-user permissions still require test accounts and synthetic data.
+
+Production served the Next.js default identifying header and did not return the Phase 10 permissions header on the checked route. This public check does not establish that the draft commit is deployed. The Phase 10 preview URL, deployed commit identity and four production build warning lines need Vercel deployment details. The [release runbook](docs/release.md) records the preview redirect, cleanup and log retrieval steps. PR #14 stays open as a draft.

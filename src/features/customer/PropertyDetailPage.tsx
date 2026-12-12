@@ -8,6 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { ApiRequestError, requestApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/context';
 import { useCompare } from '@/lib/compare/context';
 import { recordRecentlyViewed } from '@/lib/personalization/storage';
@@ -49,60 +50,70 @@ export default function PropertyDetailPage() {
   const [favoriteError, setFavoriteError] = useState('');
   const { user, favoriteIds, pendingFavorites, toggleFavorite } = useAuth();
   const { isCompared, toggleCompare } = useCompare();
-  const [similarListings, setSimilarListings] = useState<Property[]>([]);
-  const [property, setProperty] = useState<Property | null>(null);
+  const [result, setResult] = useState<{ key: string; property: Property | null; failed?: boolean }>();
+  const [related, setRelated] = useState<{ key: string; properties: Property[] }>();
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = `${id}:${attempt}`;
+  const property = result?.key === requestKey ? result.property : null;
+  const similarListings = related?.key === requestKey ? related.properties : [];
   const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [shareNote, setShareNote] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     async function loadProperty() {
-      setIsLoading(true);
       try {
-        const res = await fetch(`/api/properties/${id}`);
-        const data = await res.json();
-        setProperty(res.ok && data.success ? data.data : null);
-        if (res.ok && data.data) {
-          recordRecentlyViewed(data.data);
-          const category = encodeURIComponent(data.data.property_category);
-          void fetch(`/api/properties?category=${category}&limit=4`).then((reply) => reply.json())
-            .then((result) => setSimilarListings((result.data ?? []).filter((item: Property) => item.id !== data.data.id).slice(0,3)))
-            .catch(() => setSimilarListings([]));
-        }
-      } catch {
-        setProperty(null);
-      } finally {
-        setIsLoading(false);
+        const { data } = await requestApi<Property>(`/api/properties/${encodeURIComponent(id)}`, { signal });
+        if (signal.aborted) return;
+        setResult({ key: requestKey, property: data });
+        if (!data) return;
+        recordRecentlyViewed(data);
+        const category = encodeURIComponent(data.property_category);
+        void requestApi<Property[]>(`/api/properties?category=${category}&limit=4`, { signal })
+          .then(({ data: matches }) => {
+            if (!signal.aborted) setRelated({
+              key: requestKey, properties: matches.filter(({ id }) => id !== data.id).slice(0, 3),
+            });
+          })
+          .catch(() => {});
+      } catch (error) {
+        if (!signal.aborted) setResult({
+          key: requestKey,
+          property: null,
+          failed: !(error instanceof ApiRequestError && error.status === 404),
+        });
       }
     }
 
-    if (id) {
-      loadProperty();
-    }
-  }, [id]);
+    void loadProperty();
+    return () => controller.abort();
+  }, [id, requestKey]);
 
-  if (isLoading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-16 text-center text-xs text-stone-500 font-semibold">
-        Loading property details...
-      </div>
-    );
+  if (id && result?.key !== requestKey) {
+    return <p role="status" className="page-shell py-16 text-center text-sm">Loading property details…</p>;
   }
 
   if (!property) {
+    const failed = result?.key === requestKey && result.failed;
     return (
-      <div className="max-w-xl mx-4 sm:mx-auto my-12 p-6 bg-white rounded-2xl border border-stone-200 text-center space-y-4">
-        <h2 className="text-xl font-bold text-stone-900">Property Listing Not Found</h2>
-        <p className="text-xs text-stone-500">
-          This listing may have been sold, archived, or is currently under moderation review.
-        </p>
-        <Link
-          href="/properties"
-          className="inline-block px-5 py-2.5 bg-[var(--mint)] text-[var(--action)] rounded-xl text-xs font-bold"
-        >
-          Return to Marketplace
-        </Link>
+      <div className="page-shell py-12">
+        <div className="ui-card mx-auto max-w-xl space-y-4 p-6">
+          <h1 className="section-title">{failed ? 'Could not load this property' : 'Property listing not found'}</h1>
+          <p role={failed ? 'alert' : undefined} className="text-sm">
+            {failed ? 'Try loading the listing again.' : 'This listing may have been removed or may still be under review.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {failed && (
+              <button type="button" className="ui-button ui-button-primary" onClick={() => setAttempt((current) => current + 1)}>
+                Try again
+              </button>
+            )}
+            <Link href="/properties" className="ui-button ui-button-secondary">Explore properties</Link>
+          </div>
+        </div>
       </div>
     );
   }

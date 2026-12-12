@@ -21,7 +21,7 @@ export function PropertyTools({ initialTab, initialPrice, initialArea }: {
   const [tab, setTab] = useState(initialTab);
 
   return (
-    <main className="space-y-5" id="property-tools">
+    <div className="space-y-5" id="property-tools">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="section-title">Property Tools</h1>
         <Segmented label="Property tool" options={toolTabs} value={tab} onChange={setTab} className="no-print !flex-wrap" />
@@ -29,6 +29,6 @@ export function PropertyTools({ initialTab, initialPrice, initialArea }: {
       <div hidden={tab !== 'emi'}><EmiCalculator initialPrice={initialPrice} /></div>
       <div hidden={tab !== 'affordability'}><AffordabilityCalculator /></div>
       <div hidden={tab !== 'area'}><AreaConverter initial={initialArea} /></div>
-    </main>
+    </div>
   );
 }

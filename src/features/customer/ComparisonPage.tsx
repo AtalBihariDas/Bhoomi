@@ -106,7 +106,7 @@ export function ComparisonPage({ sharedIds }: { sharedIds?: string }) {
   });
 
   return (
-    <main className="page-shell space-y-5 py-8">
+    <div className="page-shell space-y-5 py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="section-title">Compare properties</h1><p className="mt-1 text-sm">Review up to three listings side by side.</p></div>
         <Link className="ui-button ui-button-secondary" href="/properties">Explore properties</Link>
@@ -179,6 +179,6 @@ export function ComparisonPage({ sharedIds }: { sharedIds?: string }) {
         <p className="text-sm">Markers use the public, approximate location for each listing.</p>
         <ComparisonMap key={mapped.map((p) => p.id).join(',')} properties={mapped} />
       </section>}
-    </main>
+    </div>
   );
 }

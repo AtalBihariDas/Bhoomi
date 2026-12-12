@@ -10,6 +10,13 @@ Use Node.js 22.13+ in the 22 series or Node.js 24+.
 npm ci
 (umask 077; cp .env.example .env.local)
 chmod 600 .env.local
+```
+
+Fill in `.env.local` with the values below and run `npm run dev`. Teammates using the existing development database can start the app as soon as they have the project URL and publishable key.
+
+For a newly provisioned development database, use the Supabase CLI. Review the linked project and dry run before applying migrations.
+
+```sh
 npx supabase login
 npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push --dry-run
@@ -94,6 +101,10 @@ Include administrators in the allowlist before enabling restrictions. To have Su
 
 Each teammate can use their own free project by following the database and Google setup, or use the team's development Project URL and publishable key in a private local `.env.local`. Team members need their Google addresses added to the OAuth test audience while the Google app is in Testing. If the Supabase allowlist is enabled, also add them to `allowed_users`. Invite teammates to the Supabase organization separately if they need dashboard or migration access.
 
+## Free hosting preparation
+
+Use a server-capable host such as Vercel Hobby with the existing Supabase Free project. The [Phase 10 release runbook](docs/release.md) documents how to build the exact draft PR revision on an independent Vercel production domain, configure the Supabase app redirect, and record hosted acceptance before merging. Review the published free-plan and OpenStreetMap usage limits before sharing the deployment.
+
 ## Verify the project
 
 ```sh
@@ -103,6 +114,16 @@ npm test
 npm run build -- --webpack
 npm audit
 ```
+
+To run browser checks with synthetic accounts, install a local Chromium through Playwright and run the suite. The runner starts Bhoomi and the fixture on loopback ports. It uses the fixture for listing and account data.
+
+```sh
+npx playwright-core install chromium
+npm run test:e2e
+npm run test:e2e -- --production
+```
+
+Use `BHOOMI_CHROMIUM_PATH` to select an installed Chromium or `BHOOMI_E2E_PORT` if port 3410 is in use. Run production mode in a separate checkout or stop any app instance using that checkout’s `.next` build. The suite covers mobile through 4K, keyboard entry, page landmarks, axe checks, protected routes, response headers, comparison, favourites, inbox and administration. Hosted Google OAuth and populated browser acceptance have their own checklist below.
 
 On Windows environments where PowerShell script execution is restricted or where Turbopack cannot create `.next/node_modules` junction points or loopback worker IPC connections (`os error 5` / `connect EACCES 127.0.0.1`), use `npm.cmd` / `npx.cmd` with Next.js's built-in Webpack flag:
 

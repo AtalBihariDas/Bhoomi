@@ -68,7 +68,7 @@ export function PropertyCard({
   const coverImage =
     property.media?.find((m) => m.is_cover)?.url ||
     property.media?.[0]?.url ||
-    'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&auto=format&fit=crop&q=80';
+    '/images/home-exterior.jpg';
 
   const priceDisplay = formatListingPrice(property);
   const area = propertyAreaSqFt(property.attributes);

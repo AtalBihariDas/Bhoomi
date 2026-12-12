@@ -27,7 +27,7 @@ const decimal = new Intl.NumberFormat('en-IN', { maximumSignificantDigits: 12 })
 
 export default function LandAreaSourcesPage() {
   return (
-    <main className="page-shell space-y-4 py-8">
+    <div className="page-shell space-y-4 py-8">
       <h1 className="section-title">Land area factors and sources</h1>
       <p className="max-w-3xl text-sm">Values are square feet per original unit. Regional entries identify specific conventions. Consult your deed or local land records when a measurement varies by district or survey.</p>
       <Link className="ui-button ui-button-secondary" href="/tools?tool=area">Back to area converter</Link>
@@ -48,6 +48,6 @@ export default function LandAreaSourcesPage() {
           </Card>;
         })}
       </div>
-    </main>
+    </div>
   );
 }
