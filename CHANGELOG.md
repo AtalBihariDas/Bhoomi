@@ -21,3 +21,4 @@
 - Added foreground updates for favourites, conversations, notifications and administration. Favourites roll back failed writes, and the inbox and header share the unread count.
 - Batched saved property requests, added localized page recovery and 404 states, tightened image sources and browser response headers, and corrected duplicate page landmarks.
 - Added a reproducible Chromium and axe release suite and documented free hosting and teammate setup.
+- Added the independent Vercel Hobby acceptance runbook and rechecked the Phase 10 release candidate.

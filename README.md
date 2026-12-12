@@ -103,12 +103,7 @@ Each teammate can use their own free project by following the database and Googl
 
 ## Free hosting preparation
 
-Use the existing Supabase Free project. Bhoomi’s non-commercial college project can use Vercel Hobby subject to the published eligibility and usage limits. Review those limits and the OpenStreetMap tile policy before sharing the deployment. Keep usage within the free plans. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase Free plan](https://supabase.com/pricing) · [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/)
-
-1. Import the GitHub repository into the hosting dashboard as a Next.js project. Use Node.js 24 and the install command `npm ci`. Set the build command to `npm run build -- --webpack`.
-2. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `BHOOMI_APP_URL` for the deployment. The last value must be the exact HTTPS origin for that environment, without a path. Publishable configuration can be entered in the host’s settings. Keep database and OAuth credentials in the tools that administer them.
-3. Check Supabase’s migration history through `013`. The existing Bhoomi project already has these migrations. For a new deployment origin, keep the existing redirect allowlist entries and add `https://YOUR_DEPLOYMENT_HOST/auth/callback`. The Google Cloud OAuth redirect remains the existing Supabase provider callback.
-4. Open the deployed home, Explore, Tools, and sign-in pages. Complete the hosted acceptance checklist with approved test accounts before sharing the deployment. Document the verified URL and deployment commit in the release PR. If the application build must be rolled back, redeploy the previous Git revision using the existing database.
+Use a server-capable host such as Vercel Hobby with the existing Supabase Free project. The [Phase 10 release runbook](docs/release.md) documents how to build the exact draft PR revision on an independent Vercel production domain, configure the Supabase app redirect, and record hosted acceptance before merging. Review the published free-plan and OpenStreetMap usage limits before sharing the deployment.
 
 ## Verify the project
 

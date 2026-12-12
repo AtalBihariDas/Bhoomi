@@ -288,3 +288,11 @@ Recovery checked accessible Bhoomi worktrees, local and remote branches, recent 
 - `npm run test:e2e -- --production` passed at 320×700, 768×1024, 844×390, 1280×800, 1440×900 and 3840×2160. Chromium verified the public pages, comparison, keyboard skip link, 404 response, property-detail retry, protected route boundaries, security headers, and fixture-backed favourites, notifications, inbox and administration. Axe reported zero violations for the checked public pages at 320 px.
 - A fresh local PostgreSQL/PostGIS fixture passed migrations 001–013 and the rollback-only backend regression suite. The hosted migration history and data were left undisturbed.
 - The test-only packages use the Apache-2.0 license for Playwright Core and MPL-2.0 for axe-core. The hosted provider documentation was checked during deployment preparation. Phase 10 remains a draft pending hosted Google OAuth, populated browser acceptance and deployment approval.
+
+### Release review
+
+Reviewed the Phase 10 diff on top of `main`. The saved-property batch derives IDs from the signed-in member’s RLS-protected favourites and returns the existing public listing projection. Debug information and credential values are absent from the release diff. The response header, protected route, cross-origin write rejection, retry and missing-page checks passed in the local Chromium run.
+
+Rechecked all 51 Vitest tests, TypeScript, the webpack production build, and the Chromium suite at six viewport sizes. ESLint reported zero errors and 29 existing warnings. The dependency audit reported zero vulnerabilities.
+
+Vercel Hobby is the recommended independent deployment target for this non-commercial college project. The session had no Vercel login, project link, or GitHub Vercel installation for Bhoomi. The existing Supabase Auth settings still report Google enabled. [The release runbook](docs/release.md) records how to deploy the exact draft revision, register the stable app redirect, and run hosted acceptance. The Google OAuth client callback and existing database configuration remain unchanged. Draft PR #14 stays open pending the deployment URL and hosted tests.

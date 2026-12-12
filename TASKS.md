@@ -27,4 +27,6 @@
 - [x] Run hosted backend regression tests and verify listing, moderation, messaging, map privacy, comparison search and Storage permissions.
 - [ ] Complete owner Google sign-in and populated browser acceptance. The Astra portal denied access. The original owner portal or the registered localhost callback can be used for acceptance.
 - [x] Finish Phase 10 local release verification across mobile to 4K and record the results.
-- [ ] Deploy the reviewed build on eligible free hosting after hosted Google OAuth and populated acceptance.
+- [x] Review the Phase 10 draft and rerun local release checks.
+- [ ] Authorize a personal Vercel Hobby project and create an independent hosted acceptance deployment.
+- [ ] Verify the hosted flows and record the deployment URL before marking Phase 10 ready and merging.
