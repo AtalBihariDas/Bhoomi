@@ -7,7 +7,7 @@
 
 import { Segmented, Toast } from '@/components/ui/primitives';
 import { useCallback, useRef, useState } from 'react';
-import { requestApi } from '@/lib/api/client';
+import { ApiRequestError, requestApi } from '@/lib/api/client';
 import { useForegroundRefresh } from '@/lib/client/foreground-refresh';
 import { useAuth } from '@/lib/auth/context';
 import type { Property, UserProfile, AuditLog, PropertyReport } from '@/types';
@@ -76,8 +76,16 @@ export default function AdminPage() {
       if (signal?.aborted || version !== refreshVersion.current) return;
       setWorkspace({ queue: queue.data, users: accounts.data, audit: audit.data, reports: reports.data });
       setLoadError('');
-    } catch {
-      if (!signal?.aborted && version === refreshVersion.current) setLoadError('Could not refresh administration data.');
+    } catch (error) {
+      if (signal?.aborted || version !== refreshVersion.current) return;
+      if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
+        setWorkspace(null);
+        setDuplicateResults(null);
+        setNotes(undefined);
+        setLoadError('Your administration access has expired or changed.');
+      } else {
+        setLoadError('Could not refresh administration data.');
+      }
     } finally {
       if (!signal?.aborted && version === refreshVersion.current) setIsRefreshing(false);
     }

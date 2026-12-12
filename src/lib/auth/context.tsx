@@ -33,6 +33,7 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
   const [favoriteError, setFavoriteError] = useState('');
   const favoriteWrites = useRef(new Set<string>());
   const favoriteRevision = useRef(0);
+  const favoritesLoaded = useRef(false);
   const [notices, setNotices] = useState<MemberNotice[]>([]);
   const [notificationsError, setNotificationsError] = useState('');
   const [notificationsLoading, setNotificationsLoading] = useState(true);
@@ -40,11 +41,12 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
   const noticeWrites = useRef(new Set<string>());
   const noticeRevision = useRef(0);
 
-  const refreshFavorites = useCallback(async (signal: AbortSignal) => {
+  const refreshFavorites = useCallback(async (signal?: AbortSignal) => {
     const revision = favoriteRevision.current;
     try {
       const { data } = await requestApi<{ property_id: string }[]>('/api/favorites', { signal });
-      if (signal.aborted || favoriteWrites.current.size || revision !== favoriteRevision.current) return;
+      if (signal?.aborted || favoriteWrites.current.size || revision !== favoriteRevision.current) return;
+      favoritesLoaded.current = true;
       const ids = data.map((row) => row.property_id).sort();
       setFavoriteIds((current) => current.length === ids.length && current.every((id, i) => id === ids[i]) ? current : ids);
     } catch {
@@ -100,6 +102,9 @@ export function AuthProvider({ children, profile }: { children: ReactNode; profi
       favoriteRevision.current++;
       favoriteWrites.current.delete(id);
       setPendingFavorites(new Set(favoriteWrites.current));
+      if (!favoritesLoaded.current && favoriteWrites.current.size === 0 && document.visibilityState === 'visible') {
+        void refreshFavorites();
+      }
     }
   }
 
