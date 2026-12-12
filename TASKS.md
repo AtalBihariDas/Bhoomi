@@ -12,11 +12,15 @@
 - [x] Implement same-account customer/lister modes and the customer dashboard.
 - [x] Integrate Leaflet, OpenStreetMap, location privacy, and the listing pin picker.
 - [x] Merge the Phase 7 map PR into main.
-- [ ] Confirm migration 012 on hosted Supabase.
+- [x] Check hosted Supabase migration history. Versions 001–011 were present at the Phase 8 preflight.
 - [ ] Repeat the signed-in Phase 7 browser flow against hosted OAuth and Storage.
 - [ ] Complete reactive favourites, messaging and notifications.
 - [x] Complete three-property comparison with sharing, persistence, map and differences.
 - [x] Complete EMI, purchase and rent affordability, and India-specific area conversion.
 - [x] Integrate normalized area into the listing wizard, property details and Explore.
-- [ ] Apply migration 013 to hosted Supabase and accept the Phase 8 pull request.
+- [x] Merge the Phase 8 implementation PR into main.
+- [x] Verify the private Phase 8 preview, public routes, and responsive calculators.
+- [x] Dry-run and apply hosted migrations 012–013 and confirm the complete remote history. The project owner waived the backup for this development rollout.
+- [x] Run hosted backend regression tests and verify listing, moderation, messaging, map privacy, comparison search and Storage permissions.
+- [ ] Complete owner Google sign-in and populated browser acceptance. The Astra portal denied access. The original owner portal or the registered localhost callback can be used for acceptance.
 - [ ] Verify responsive behavior and deploy after the production blockers are resolved.

@@ -226,3 +226,26 @@ npm run dev
 ```
 
 Run the backend regression suite against a development database with migrations applied using `psql "$BHOOMI_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/backend.sql`. The suite runs in a transaction and rolls back its fixtures. Use the README’s Supabase project linking, dry run and migration history commands before hosted deployment.
+
+### Hosted finalization checkpoint
+
+- Synchronized with approved merge commit `056ab450baa4969ab2d5aa6e3691e7e5699e1c92` on `main`. Supabase migration history contained 001–011. Versions 012 and 013 were pending at preflight. Aggregate checks found no existing property or property attribute rows.
+- The project was on the Free plan, and its dashboard reported that scheduled backups were unavailable. The owner explicitly waived the backup and restoration checks for this development rollout.
+- Started the merged production build on the private Cloud portal using the existing Supabase project. Public search returned HTTP 200 with zero listings. The dashboard allowed the localhost OAuth callback at preflight. Add the exact private preview origin plus `/auth/callback` to Supabase Redirect URLs for owner acceptance.
+- ESLint reported zero errors and 36 warnings. TypeScript and the production build passed. Vitest passed 51 tests, and the dependency audit reported zero vulnerabilities. Local Postgres/PostGIS applied all 13 migrations and passed backend regression and restart persistence. A local incremental upgrade from 011 preserved source measurements and derived square metres for six representative pre-existing listings.
+- Chromium passed the public preview workflows at mobile, tablet, laptop, desktop and 4K widths. Checks covered calculators, annual and monthly amortization, budget links, all 17 area units, regional differences, a nine-page EMI PDF, and the public empty states. Published-listing comparison, mapped markers, authenticated listing workflows, moderation, inquiries, messaging and notifications still require hosted acceptance after the database and OAuth prerequisites.
+- No paid service was activated and no hosted schema or user data was changed during this checkpoint.
+
+### Hosted finalization result
+
+The Supabase SQL Editor confirmed migrations 001–011 and zero property and property-attribute rows before the change. Both canonical migrations passed together in a rollback-only transaction. Migration 012 committed first and migration 013 committed after its guard confirmed 012. Each transaction wrote its own matching version and name into `supabase_migrations.schema_migrations`. The final history contains all 13 versions.
+
+The hosted backend regression passed and rolled back all fixtures. It exercised regional area validation and precision, published listing ID search, rent and deposit filtering, public location redaction, listing edits and moderation, inquiries, messages, favorites, allowlisting, Storage ownership and geocoder lease behavior. Counts remained at two Auth accounts, two profiles, zero properties and zero Storage objects. The rollout used the existing Free project and preserved its accounts, data and access rules.
+
+The [archived SQL Editor scripts](supabase/operations/phase8-hosted/README.md) contain the exact dry-run and apply transactions. The preview continues to use the merged application build. Live owner Google sign-in and populated browser acceptance remain pending the private callback allowlist entry and an authorized Google sign-in.
+
+### Astra preview access
+
+The Cloud environment still advertises its owner-only HTTP portal on port 3000. The Bhoomi server is healthy. Its home page, sign-in page and hosted property API returned HTTP 200 from within the Cloud environment. The portal rejected unauthenticated access with HTTP 401, and the owner reported an access denial in Astra. This session offers no alternate private preview URL or forwarding action.
+
+Browser OAuth and populated acceptance remain pending. Use the same Codex account and workspace that own the original preview, or run a local checkout with `BHOOMI_APP_URL=http://localhost:3000` and the existing Supabase publishable configuration. The registered local callback is `http://localhost:3000/auth/callback`. Supabase and Google OAuth settings were preserved.
