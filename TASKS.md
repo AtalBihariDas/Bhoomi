@@ -20,6 +20,7 @@
 - [x] Integrate normalized area into the listing wizard, property details and Explore.
 - [x] Merge the Phase 8 implementation PR into main.
 - [x] Verify the private Phase 8 preview, public routes, and responsive calculators.
-- [ ] Create a recoverable hosted backup, dry-run and apply pending migrations 012–013, and confirm remote history.
-- [ ] Complete hosted sign-in, listings, moderation, messaging, map and comparison acceptance.
+- [x] Dry-run and apply hosted migrations 012–013 and confirm the complete remote history. The project owner waived the backup for this development rollout.
+- [x] Run hosted backend regression tests and verify listing, moderation, messaging, map privacy, comparison search and Storage permissions.
+- [ ] Complete owner Google sign-in and populated browser acceptance on the private preview.
 - [ ] Verify responsive behavior and deploy after the production blockers are resolved.

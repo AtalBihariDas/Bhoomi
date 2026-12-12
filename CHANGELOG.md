@@ -17,3 +17,4 @@
 - Replaced Google Maps with Leaflet and OpenStreetMap. Added private-area map rendering, an interactive listing pin, and viewport and nearby discovery. Hardened locality lookup with a shared rate limit and explicit search.
 - Completed three-property comparison, home loan EMI schedules and PDF printing, purchase and rental affordability, and a 17-unit land area converter. Added normalized square-metre storage and search in migration 013.
 - Verified the merged Phase 8 build against the hosted public database and documented the Free-plan backup and private-preview acceptance procedure.
+- Applied hosted migrations 012 and 013 through the Supabase SQL Editor, confirmed all 13 history entries, and passed the rollback-only hosted regression suite.
