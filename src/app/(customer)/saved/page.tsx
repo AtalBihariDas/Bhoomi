@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Bookmark, Heart, Search } from 'lucide-react';
+import { requestApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/context';
 import { PropertyGrid } from '@/components/property/PropertyGrid';
 import { Card, EmptyState, ListingSkeleton } from '@/components/ui/primitives';
@@ -16,55 +17,53 @@ interface SavedSearch {
 }
 
 export default function SavedPropertiesPage() {
-  const { user, favoriteIds, favoriteError } = useAuth();
-  const [properties, setProperties] = useState<Property[]>([]);
+  const { user, favoriteIds, favoriteError, pendingFavorites } = useAuth();
+  const [listingResult, setListingResult] = useState<{ userId: string; items: Property[] } | null>(null);
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
-  const [loadedKey, setLoadedKey] = useState<string>('');
-  const [error, setError] = useState('');
-
-  const requestKey = user ? `${user.id}:${favoriteIds.join(',')}` : '';
-  const loading = Boolean(user) && !loadedKey.startsWith(`${user?.id}:`);
-  const visibleProperties = loadedKey.startsWith(`${user?.id}:`)
-    ? properties.filter((property) => favoriteIds.includes(property.id))
+  const [listingError, setListingError] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const userId = user?.id;
+  const favoriteKey = favoriteIds.join(',');
+  const pending = pendingFavorites.size > 0;
+  const loading = Boolean(userId) && !listingError && listingResult?.userId !== userId;
+  const visibleProperties = listingResult && listingResult.userId === userId
+    ? listingResult.items.filter((property) => favoriteIds.includes(property.id))
     : [];
 
   useEffect(() => {
-    if (!user) return;
-
+    if (!userId || pending) return;
     const controller = new AbortController();
-
-    async function loadSaved() {
-      try {
-        const [propRes, searchRes] = await Promise.all([
-          Promise.all(
-            favoriteIds.map((id) =>
-              fetch(`/api/properties/${id}`, { signal: controller.signal })
-                .then((r) => (r.ok ? r.json() : null))
-                .then((j) => (j?.success && j.data ? (j.data as Property) : null))
-            )
-          ),
-          fetch('/api/saved-searches', { signal: controller.signal }).then((r) => r.json()),
-        ]);
-
-        if (!controller.signal.aborted) {
-          setError('');
-          setProperties(propRes.filter((item): item is Property => item !== null));
-          if (searchRes?.success && Array.isArray(searchRes.data)) {
-            setSavedSearches(searchRes.data);
-          }
-          setLoadedKey(requestKey);
+    const { signal } = controller;
+    void requestApi<Property[]>('/api/favorites?include=properties', { signal })
+      .then(({ data }) => {
+        if (!signal.aborted) {
+          setListingResult({ userId, items: data });
+          setListingError('');
         }
-      } catch {
-        if (!controller.signal.aborted) {
-          setError('Could not load saved properties right now.');
-          setLoadedKey(requestKey);
-        }
-      }
-    }
-
-    loadSaved();
+      })
+      .catch(() => {
+        if (!signal.aborted) setListingError('Could not load saved properties.');
+      });
     return () => controller.abort();
-  }, [user, favoriteIds, requestKey]);
+  }, [favoriteKey, pending, retry, userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void requestApi<SavedSearch[]>('/api/saved-searches', { signal })
+      .then(({ data }) => {
+        if (!signal.aborted) {
+          setSavedSearches(data);
+          setSearchError('');
+        }
+      })
+      .catch(() => {
+        if (!signal.aborted) setSearchError('Could not load saved searches.');
+      });
+    return () => controller.abort();
+  }, [retry, userId]);
 
   if (!user) {
     return (
@@ -104,15 +103,24 @@ export default function SavedPropertiesPage() {
         </Link>
       </div>
 
-      {(error || favoriteError) && (
-        <p role="alert" className="ui-card p-4 text-sm text-red-700">
-          {error || favoriteError}
-        </p>
+      {(listingError || searchError || favoriteError) && (
+        <div className="ui-card space-y-2 p-4 text-sm">
+          {[listingError, searchError, favoriteError].filter(Boolean).map((error) => (
+            <p key={error} role="alert" className="text-red-700">{error}</p>
+          ))}
+          {(listingError || searchError) && (
+            <button type="button" className="ui-button ui-button-secondary" onClick={() => {
+              setListingError('');
+              setSearchError('');
+              setRetry((current) => current + 1);
+            }}>Try again</button>
+          )}
+        </div>
       )}
 
       {loading ? (
         <ListingSkeleton />
-      ) : visibleProperties.length === 0 ? (
+      ) : listingError && !visibleProperties.length ? null : visibleProperties.length === 0 ? (
         <EmptyState
           title="No saved properties yet"
           description="Tap the heart icon on any property card or detail page to save it here."
@@ -131,7 +139,7 @@ export default function SavedPropertiesPage() {
           <Bookmark size={18} className="text-[var(--action)]" aria-hidden="true" />
           Saved Searches
         </h2>
-        {savedSearches.length === 0 ? (
+        {searchError && savedSearches.length === 0 ? null : savedSearches.length === 0 ? (
           <Card className="p-5 text-sm text-[var(--muted)]">
             No saved searches yet. Filter listings on Explore to save a search.
           </Card>
